@@ -72,7 +72,7 @@ cd Fabric_NetworkApp
 ```
 
    - Check out new peers, orderers, couchDB and other network containers building up and running.
-   - Also check out `/var/hyperledger` directory (volume mapped data directory for all our peers, orderers and couchDB containers)
+   - Also check out `/var/fabric-data` directory (volume mapped data directory for all our peers, orderers and couchDB containers)
    - **Make sure none of the containers enters the 'Exited' state. Wait for approximately 5-8 seconds, then check the status of the containers.**
 
 8. Now next we create our  network `channel` related files and join peers to this newly created channel.

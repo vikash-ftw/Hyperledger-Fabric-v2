@@ -20,7 +20,7 @@ services:
     # Comment/Uncomment the port mapping if you want to hide/expose the CouchDB service,
     # for example map it to utilize Fauxton User Interface in dev environments.
     volumes:
-      - /var/hyperledger/couchdb0:/opt/couchdb/data
+      - /var/fabric-data/couchdb0:/opt/couchdb/data
     ports:
       - "5984:5984"
     networks:
@@ -47,7 +47,7 @@ services:
     # Comment/Uncomment the port mapping if you want to hide/expose the CouchDB service,
     # for example map it to utilize Fauxton User Interface in dev environments.
     volumes:
-      - /var/hyperledger/couchdb1:/opt/couchdb/data
+      - /var/fabric-data/couchdb1:/opt/couchdb/data
     ports:
       - "6984:5984"
     networks:
