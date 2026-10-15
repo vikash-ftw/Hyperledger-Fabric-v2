@@ -7,7 +7,7 @@ echo "------------------------------------------"
 echo "---- Generating Orderer Genesis Block ----"
 echo "------------------------------------------"
 
-configtxgen -profile SampleAppOrdererGenesis -channelID system-channel -outputBlock ./system-genesis-block/genesis.block
+configtxgen -profile SampleOrdererGenesis -channelID system-channel -outputBlock ./system-genesis-block/genesis.block
 
 if [ $? -ne 0 ]; then
     echo "Failed to generate orderer genesis block!"

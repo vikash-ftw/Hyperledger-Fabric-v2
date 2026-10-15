@@ -19,7 +19,7 @@
     }
   },
   "channels": {
-    "samplechannel": {
+    "mychannel": {
       "peers": {
         "peer0.org1.example.com": {}
       }

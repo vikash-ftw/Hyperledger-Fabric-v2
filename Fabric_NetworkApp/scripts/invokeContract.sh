@@ -2,7 +2,7 @@
 # invoke smart contract
 
 # taking channel as argument otherwise using default value
-CHANNEL_NAME="${1:-samplechannel}"
+CHANNEL_NAME="${1:-mychannel}"
 VERSION=1
 DELAY=3
 MAX_RETRY=5

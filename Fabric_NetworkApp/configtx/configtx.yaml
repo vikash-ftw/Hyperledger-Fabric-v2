@@ -294,7 +294,7 @@ Channel: &ChannelDefaults
 ################################################################################
 Profiles:
 
-    SampleAppOrdererGenesis:
+    SampleOrdererGenesis:
         <<: *ChannelDefaults
         Orderer:
             <<: *OrdererDefaults
