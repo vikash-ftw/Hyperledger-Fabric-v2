@@ -36,7 +36,6 @@ const registerUser = async ({ OrgMSP, userId }) => {
   // setup the wallet to hold the credentials of the admin user
   const wallet = await buildWallet(Wallets, walletPath);
 
-  console.log("wallet: ", wallet);
   // in a real application this would be done on an administrative flow, and only once
   await enrollAdmin(caClient, wallet, OrgMSP);
 

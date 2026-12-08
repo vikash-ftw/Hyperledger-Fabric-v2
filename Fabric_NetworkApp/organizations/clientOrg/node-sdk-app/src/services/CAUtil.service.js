@@ -1,8 +1,8 @@
 "use strict";
 
-const adminUserId = "admin";
-const adminPassword = "adminpw";
-const re_enrollUser = process.env.RE_ENROLL_USER_ID.toLowerCase();
+const adminUserId = process.env.CA_ADMIN_USERID ?? "admin";
+const adminPassword = process.env.CA_ADMIN_PASSWORD ?? "adminpw";
+const re_enrollUser = (process.env.RE_ENROLL_USER_ID ?? "false").toLowerCase();
 
 /**
  *
@@ -13,12 +13,11 @@ const buildCAClient = (FabricCAServices, ccp, caHostName) => {
   // Create a new CA client for interacting with the CA.
   const caInfo = ccp.certificateAuthorities[caHostName]; //lookup CA details from config
   const caTLSCACerts = caInfo.tlsCACerts.pem;
-  // const caClient = new FabricCAServices(
-  //   caInfo.url,
-  //   { trustedRoots: caTLSCACerts, verify: true },
-  //   caInfo.caName
-  // );
-  const caClient = new FabricCAServices(caInfo.url);
+  const caClient = new FabricCAServices(
+    caInfo.url,
+    { trustedRoots: caTLSCACerts, verify: true },
+    caInfo.caName
+  );
 
   console.log(`Built a CA Client named ${caInfo.caName}`);
   return caClient;
@@ -41,7 +40,6 @@ const enrollAdmin = async (caClient, wallet, orgMspId) => {
       enrollmentID: adminUserId,
       enrollmentSecret: adminPassword,
     });
-    console.log(`adminEnrollment - ${enrollment}`);
     const x509Identity = {
       credentials: {
         certificate: enrollment.certificate,
@@ -51,14 +49,13 @@ const enrollAdmin = async (caClient, wallet, orgMspId) => {
       type: "X.509",
     };
 
-    console.log("x509Id", x509Identity);
-    console.log("putting into wallet");
     await wallet.put(adminUserId, x509Identity);
     console.log(
       "Successfully enrolled admin user and imported it into the wallet"
     );
   } catch (error) {
     console.error(`Failed to enroll admin user : ${error}`);
+    throw error;
   }
 };
 
@@ -85,11 +82,9 @@ const registerAndEnrollUser = async (
     console.log("User Identity not found... Enroll user");
     const adminIdentity = await wallet.get(adminUserId);
     if (!adminIdentity) {
-      console.log(
-        "An identity for the admin user does not exist in the wallet"
+      throw new Error(
+        "An identity for the admin user does not exist in the wallet; enroll the admin user before retrying"
       );
-      console.log("Enroll the admin user before retrying");
-      return;
     }
 
     // build a user object for authenticating with the CA
@@ -128,11 +123,11 @@ const registerAndEnrollUser = async (
     );
   } catch (error) {
     console.error(`Failed to register user : ${error}`);
+    throw error;
   }
 };
 
 const isUserExist = async (wallet, userId) => {
-  console.log("Checking identity at wallet: ", wallet);
   const identity = await wallet.get(userId);
   if (!identity) {
     return false;

@@ -28,6 +28,14 @@ export const initializeMongoDBConnection = async() => {
     }    
 }
 
+export const closeMongoDBConnection = async() => {
+    if (client) {
+        await client.close();
+        client = null;
+        console.log("MongoDB connection closed");
+    }
+}
+
 export const getMongoDatabase = async(dbName) => {
     let mongoClient = await initializeMongoDBConnection();
     return mongoClient.db(dbName);

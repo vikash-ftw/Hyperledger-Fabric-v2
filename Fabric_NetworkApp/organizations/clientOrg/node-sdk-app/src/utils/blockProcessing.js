@@ -183,6 +183,7 @@ const processPendingBlocks = async (ProcessingMap, connection, maxRetries = 2) =
             ProcessingMap.remove(nextBlockNumber);
             // increment the next block number to the next block
             await updateNextBlock(nextBlockNumber);
+            attempt = 0;
         } catch (error) {
             console.log(`--!! Failed to process block: ${nextBlockNumber} Error message:${error.message} !!--`);
             // Again retry and increase attempt count

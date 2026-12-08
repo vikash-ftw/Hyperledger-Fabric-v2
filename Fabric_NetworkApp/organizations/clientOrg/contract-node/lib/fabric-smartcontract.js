@@ -9,6 +9,11 @@
 // Fabric smart contract handler class
 const { Contract } = require("fabric-contract-api");
 
+const WRITER_MSPS = ["Org1MSP"];
+const QUERYABLE_FIELDS = ["productOwnerName", "productName"];
+// Caps every non-paginated iterator so one query can't exhaust chaincode memory
+const MAX_RESULTS = 100;
+
 /**
  *
  * Define FabricLedger smart contract by extending Fabric Contract class
@@ -22,7 +27,65 @@ class FabricSmartContract extends Contract {
   // Check if asset exist with given ID - return true(boolean) if exists
   async assetExists(ctx, id) {
     const assetJson = await ctx.stub.getState(id);
-    return assetJson && assetJson.length > 0;
+    return !!assetJson && assetJson.length > 0;
+  }
+
+  _requireWriter(ctx) {
+    const mspId = ctx.clientIdentity.getMSPID();
+    if (!WRITER_MSPS.includes(mspId)) {
+      throw new Error(`Caller MSP ${mspId} is not authorized for this operation`);
+    }
+  }
+
+  // Only exact-match string selectors on whitelisted fields; blocks CouchDB operators like {"$gt": ""}
+  _buildSelector(selectorQueryString) {
+    let selector;
+    try {
+      selector = JSON.parse(selectorQueryString);
+    } catch (error) {
+      throw new Error("Invalid selector: not valid JSON");
+    }
+    if (typeof selector !== "object" || selector === null || Array.isArray(selector)) {
+      throw new Error("Invalid selector: must be a JSON object");
+    }
+    const entries = Object.entries(selector);
+    if (
+      entries.length === 0 ||
+      !entries.every(
+        ([field, value]) =>
+          QUERYABLE_FIELDS.includes(field) && typeof value === "string" && value.trim() !== ""
+      )
+    ) {
+      throw new Error(`Invalid selector: allowed fields are ${QUERYABLE_FIELDS.join(", ")} with string values`);
+    }
+    return selector;
+  }
+
+  async _collect(iterator, limit = MAX_RESULTS) {
+    const results = [];
+    try {
+      while (true) {
+        const res = await iterator.next();
+        if (res.value && res.value.value.toString()) {
+          if (results.length >= limit) {
+            throw new Error(`Result set exceeds ${limit} records; use the paginated query or narrow the query`);
+          }
+          const Key = res.value.key;
+          let Record;
+          try {
+            Record = JSON.parse(res.value.value.toString("utf8"));
+          } catch (error) {
+            Record = res.value.value.toString("utf8");
+          }
+          results.push({ Key, Record });
+        }
+        if (res.done) {
+          return results;
+        }
+      }
+    } finally {
+      await iterator.close();
+    }
   }
 
   /**
@@ -44,6 +107,7 @@ class FabricSmartContract extends Contract {
     productOwnerName
   ) {
     console.info("============= START : addProductData =============");
+    this._requireWriter(ctx);
     // check if asset already exist
     const exists = await this.assetExists(ctx, productNumber);
     if (exists) {
@@ -89,6 +153,7 @@ class FabricSmartContract extends Contract {
   // Asset Transfer Scenario (Update Asset)
   async updateProductOwner(ctx, productNumber, oldOwnerName, newOwnerName) {
     console.info("============= START: update Product's Owner =============");
+    this._requireWriter(ctx);
     // calling getProductData to fetch the asset
     const assetString = await this.getProductData(ctx, productNumber);
     const assetJSON = JSON.parse(assetString);
@@ -100,18 +165,20 @@ class FabricSmartContract extends Contract {
     const timestamp = ctx.stub.getDateTimestamp();
     assetJSON.productOwnerName = newOwnerName;
     assetJSON.updatedAt = timestamp;
+    const updatedJSON = JSON.stringify(assetJSON);
     // create Buffer
-    const assetBuffer = Buffer.from(JSON.stringify(assetJSON));
+    const assetBuffer = Buffer.from(updatedJSON);
     // add event
     ctx.stub.setEvent("updateProductEvent", assetBuffer);
     await ctx.stub.putState(productNumber, assetBuffer);
     console.info("-- Performed Context Txn for update --");
-    return assetJSON;
+    return updatedJSON;
   }
 
   // Delete an asset
   async deleteProduct(ctx, productNumber) {
     console.info("============= START: Delete Product Asset =============");
+    this._requireWriter(ctx);
     // check if asset exist or not
     const exists = await this.assetExists(ctx, productNumber);
     if (!exists) {
@@ -129,44 +196,11 @@ class FabricSmartContract extends Contract {
     console.info(
       "============= START: Performing Query on Product Asset ============="
     );
+    const query = { selector: this._buildSelector(selectorQueryString) };
+    console.info(`**-- Query: ${JSON.stringify(query)} --**`);
 
-    // Parse the selectorQueryString to JSON object
-    const selectorQuery = JSON.parse(selectorQueryString);
-
-    // Here selectorQuery Must be a JSON Object for ex:- {queryField : FieldValue}
-    if (typeof selectorQuery != "object" || Array.isArray(selectorQuery)) {
-      throw new Error("selectorQuery parameter is not a valid JSON!");
-    }
-    const query = {
-      selector: selectorQuery,
-    };
-    console.info(`**-- Query: ${query} --**`);
-
-    // getQueryResult() returns 'StateQueryIterator' object
     const iterator = await ctx.stub.getQueryResult(JSON.stringify(query));
-    const allResults = [];
-    while (true) {
-      const res = await iterator.next();
-
-      if (res.value && res.value.value.toString()) {
-        console.info(res.value.value.toString("utf8"));
-
-        const Key = res.value.key;
-        let Record;
-        try {
-          Record = JSON.parse(res.value.value.toString("utf8"));
-        } catch (error) {
-          console.error(`-- Error - ${error} --`);
-          Record = res.value.value.toString("utf8");
-        }
-        allResults.push({ Key, Record });
-      }
-      if (res.done) {
-        console.info("-- End of QueryResult data --");
-        await iterator.close();
-        return JSON.stringify(allResults);
-      }
-    }
+    return JSON.stringify(await this._collect(iterator));
   }
 
   // Fetch an asset by Rich-Query with Pagination (only supported in couchDB)
@@ -174,93 +208,41 @@ class FabricSmartContract extends Contract {
     console.info(
       "============= START: Performing Query on Product Asset with Pagination Support ============="
     );
-    // Parse the selectorQueryString to JSON object
-    const selectorQuery = JSON.parse(selectorQueryString);
-
-    // Here selectorQuery Must be a JSON Object for ex:- {queryField : FieldValue}
-    if (typeof selectorQuery != "object" || Array.isArray(selectorQuery)) {
-      throw new Error("selectorQuery parameter is not a valid JSON!");
+    const query = { selector: this._buildSelector(selectorQueryString) };
+    const size = Number(pageSize);
+    if (!Number.isInteger(size) || size < 1 || size > MAX_RESULTS) {
+      throw new Error(`pageSize parameter is not a valid number (1-${MAX_RESULTS})!`);
     }
-    // Check if pageSize is a number and greater than 0
-    if (isNaN(pageSize) || pageSize <= 0) {
-      throw new Error("pageSize parameter is not a valid number!");
-    }
-    // Check if bookmark is a string
     if (typeof bookmark !== "string") {
       throw new Error("bookmark parameter is not a valid string!");
     }
-    const query = {
-      selector: selectorQuery,
-    };
-    console.info(`**-- Query: ${query}, PageSize: ${pageSize}, Bookmark: ${bookmark} --**`);
-    
-    // getQueryResultWithPagination() returns 'PaginationQueryResponse' object which contains iterator and metadata
-    const paginationQueryResponse = await ctx.stub.getQueryResultWithPagination(JSON.stringify(query), pageSize, bookmark);
-    const resultData = {};
-    const resultedDataList = [];
-    const iterator = paginationQueryResponse.iterator;
-    while (true) {
-      const res = await iterator.next();
+    console.info(`**-- Query: ${JSON.stringify(query)}, PageSize: ${size}, Bookmark: ${bookmark} --**`);
 
-      if (res.value && res.value.value.toString()) {
-        console.info(res.value.value.toString("utf8"));
-
-        const Key = res.value.key;
-        let Record;
-        try {
-          Record = JSON.parse(res.value.value.toString("utf8"));
-        } catch (error) {
-          console.error(`-- Error - ${error} --`);
-          Record = res.value.value.toString("utf8");
-        }
-        resultedDataList.push({ Key, Record });
-      }
-      if (res.done) {
-        console.info("-- End of QueryResultWithPagination data --");
-        await iterator.close();
-        resultData.fetchedRecords = resultedDataList;
-        resultData.metadata = paginationQueryResponse.metadata;
-        return JSON.stringify(resultData);
-      }
-    }
+    const paginationQueryResponse = await ctx.stub.getQueryResultWithPagination(JSON.stringify(query), size, bookmark);
+    const fetchedRecords = await this._collect(paginationQueryResponse.iterator, size);
+    return JSON.stringify({ fetchedRecords, metadata: paginationQueryResponse.metadata });
   }
 
   // Fetch the history for key
   async getHistoryForKey(ctx, key) {
     console.info("============= START: getHistoryForKey =============");
     console.info(`-- Key : ${key} --`);
-    // call getHistoryForKey API method - returns iterator
     const iterator = await ctx.stub.getHistoryForKey(key);
-    const allResults = [];
-    while (true) {
-      const res = await iterator.next();
-      if (res.value && res.value.value.toString()) {
-        console.info(res.value.value.toString("utf8"));
-        const Key = res.value.key;
-        let Record;
-        try {
-          Record = JSON.parse(res.value.value.toString("utf8"));
-        } catch (error) {
-          console.error(`-- Error - ${error} --`);
-          Record = res.value.value.toString("utf8");
-        }
-        allResults.push({ Key, Record });
-      }
-      if (res.done) {
-        console.info("-- End of QueryResult data --");
-        await iterator.close();
-        return JSON.stringify(allResults);
-      }
-    }
+    return JSON.stringify(await this._collect(iterator));
   }
 
   // Composite Key based data
   async addProductDataWithCompositeKey(ctx, productNumber, productManufacturer, productName, productOwnerName) {
     console.info("============= START : addProductDataWithCompositeKey =============");
-    
+    this._requireWriter(ctx);
+
     // create composite key
     const compositeKey = ctx.stub.createCompositeKey("ProductOwnership", [productNumber, productOwnerName]);
     console.info(`-- CompositeKey : ${compositeKey} --`);
+
+    if (await this.assetExists(ctx, compositeKey)) {
+      throw new Error(`The product with id - ${productNumber} and owner - ${productOwnerName} already exist!`);
+    }
 
     const timestamp = ctx.stub.getDateTimestamp();
     const product = {
@@ -291,38 +273,23 @@ class FabricSmartContract extends Contract {
       "============= START: Performing Query on Product Asset with Composite Key ============="
     );
 
-    // Check if attributes is a string, if its string then convert it to an array
-    if(typeof attributes === "string") {
-      // convert string to array
-      attributes = [attributes];
+    // attributes arrive as a JSON array string from the app; a plain string is treated as a single attribute
+    let attributeList;
+    try {
+      attributeList = JSON.parse(attributes);
+    } catch (error) {
+      attributeList = attributes;
     }
-    console.info(`Partial Composite Key - ObjectType: ${objectType}, Attributes: ${attributes}`);
-    
-    // Query the state in ledger based on given partial composite key
-    const iterator = await ctx.stub.getStateByPartialCompositeKey(objectType, attributes);
-    const allResults = [];
-    while (true) {
-      const res = await iterator.next();
-
-      if (res.value && res.value.value.toString()) {
-        console.info(res.value.value.toString("utf8"));
-
-        const Key = res.value.key;
-        let Record;
-        try {
-          Record = JSON.parse(res.value.value.toString("utf8"));
-        } catch (error) {
-          console.error(`-- Error - ${error} --`);
-          Record = res.value.value.toString("utf8");
-        }
-        allResults.push({ Key, Record });
-      }
-      if (res.done) {
-        console.info("-- End of QueryResult data --");
-        await iterator.close();
-        return JSON.stringify(allResults);
-      }
+    if (typeof attributeList === "string") {
+      attributeList = [attributeList];
     }
+    if (!Array.isArray(attributeList) || !attributeList.every((a) => typeof a === "string")) {
+      throw new Error("attributes parameter is not a valid string array!");
+    }
+    console.info(`Partial Composite Key - ObjectType: ${objectType}, Attributes: ${attributeList}`);
+
+    const iterator = await ctx.stub.getStateByPartialCompositeKey(objectType, attributeList);
+    return JSON.stringify(await this._collect(iterator));
   }
 
   // Get the data b/w startKey and endKey
@@ -331,31 +298,9 @@ class FabricSmartContract extends Contract {
       "============= START: Performing Query on Product Asset by Range ============="
     );
     console.log(`-- startKey: ${startKey}, endKey: ${endKey} --`);
-    
+
     const iterator = await ctx.stub.getStateByRange(startKey, endKey);
-    const allResults = [];
-    while (true) {
-      const res = await iterator.next();
-
-      if (res.value && res.value.value.toString()) {
-        console.info(res.value.value.toString("utf8"));
-
-        const Key = res.value.key;
-        let Record;
-        try {
-          Record = JSON.parse(res.value.value.toString("utf8"));
-        } catch (error) {
-          console.error(`-- Error - ${error} --`);
-          Record = res.value.value.toString("utf8");
-        }
-        allResults.push({ Key, Record });
-      }
-      if (res.done) {
-        console.info("-- End of QueryResult data --");
-        await iterator.close();
-        return JSON.stringify(allResults);
-      }
-    }
+    return JSON.stringify(await this._collect(iterator));
   }
 
 }

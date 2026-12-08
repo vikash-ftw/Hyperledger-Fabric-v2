@@ -70,11 +70,7 @@ const singletonConnection = (function () {
       const gateway = new Gateway();
 
       await gateway.connect(ccp, connectOptions);
-
-      console.log(
-        "Gateway object created in fabricGateway.service.js",
-        gateway
-      );
+      console.log("Gateway connected");
 
       return gateway;
     } catch (error) {
@@ -85,7 +81,11 @@ const singletonConnection = (function () {
   return {
     getConnection: async function () {
       if (!instance) {
-        instance = createConnection();
+        // drop a failed attempt so the next request retries instead of reusing the rejected promise
+        instance = createConnection().catch((error) => {
+          instance = null;
+          throw error;
+        });
       }
 
       return instance;
