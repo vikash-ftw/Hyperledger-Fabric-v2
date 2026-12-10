@@ -4,10 +4,6 @@
 
 - Check version 2.5.9 (current LTS) -> [v2.5](https://github.com/vikash-ftw/HyperledgerFabric-v2-setup/tree/release-2.5)
 
-## Fabric Architecture Overview
-
-![Fabric_Architecture](./images/Fabric_arch.png)
-
 ## Steps to Run Fabric Network Locally
 
 #### Fresh Setup on Ubuntu Machine
@@ -164,11 +160,21 @@ To view the data on GUI then checkout Compass, download and install - [MongoDB_C
 `In case if we are running our own full non dockerized version of mongodb then we need to edit OFFCHAIN_MONGODB_ADDRESS environment variable in same .env file.`
 
 
+## Performance
+
+Insert throughput through the REST API for different orderer batch settings (1,000 unique inserts per run, 100 requests in flight, 3 runs per setting, 2 peers on one machine).
+
+![Insert TPS by batch size and batch timeout](./images/insert_tps.svg)
+
+- The original `10 / 2s` setting averaged **86 TPS**. Batch size `50` to `100` reached **about 140 to 150 TPS** once warm.
+- Keep the batch size at or below the number of requests in flight. A larger batch never fills, so every block waits for the timeout (`500 / 2s` dropped to 40 TPS).
+- Use these numbers to compare settings, not as absolute capacity.
+
 ## Tech Stack
 
-**Application Server:** Node, Express, JS
+**Application Server:** NodeJS, Express
 
-**Blockchain Backend:** Hyperledger Fabric, SmartContract, Docker, Shell Script
+**Blockchain Backend:** Hyperledger Fabric, Chaincode (SmartContract), Docker, Shell Script
 
 ## Authors
 
@@ -177,10 +183,16 @@ To view the data on GUI then checkout Compass, download and install - [MongoDB_C
 
 ## Feedback
 
-If you have any feedback, please reach out to me at vikashbatham97@gmail.com
+Any feedback, reach out - vikashbatham97@gmail.com
 
 ## Stars 🌟
 
 ***If you loved my work then please leave a  Star ⭐ to this Repository.***
 
-[![Stars](https://starchart.cc/vikash-ftw/Hyperledger-Fabric-v2.svg?variant=adaptive)](https://starchart.cc/vikash-ftw/Hyperledger-Fabric-v2)
+<a href="https://www.star-history.com/?repos=vikash-ftw%2Fhyperledger-fabric-v2&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=vikash-ftw/hyperledger-fabric-v2&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=vikash-ftw/hyperledger-fabric-v2&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=vikash-ftw/hyperledger-fabric-v2&type=date&legend=top-left" />
+ </picture>
+</a>
