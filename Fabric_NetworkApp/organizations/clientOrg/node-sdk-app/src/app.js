@@ -3,7 +3,6 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-import { rateLimit } from "express-rate-limit";
 import swaggerUi from 'swagger-ui-express';
 import fs from 'fs';
 import path from 'path';
@@ -25,17 +24,6 @@ app.use(
     origin: (process.env.CORS_ORIGIN ?? "").split(",").map((o) => o.trim()).filter(Boolean),
   })
 );
-
-app.use(rateLimit({ windowMs: 60_000, limit: 100, standardHeaders: true, legacyHeaders: false }));
-
-const WRITE_PATHS = new Set(["/addProduct", "/addProductCompositeKey"]);
-const writeLimiter = rateLimit({
-  windowMs: 60_000,
-  limit: 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: (req) => !(WRITE_PATHS.has(req.path) || ["DELETE", "PATCH"].includes(req.method)),
-});
 
 const org = process.env.ORG_MSP;
 const userId = process.env.ORG_USER_ID;
@@ -98,7 +86,7 @@ const startServer = async () => {
 import productRouter from "./routes/product.routes.js";
 
 // Mount application routes
-app.use("/products", writeLimiter, productRouter);
+app.use("/products", productRouter);
 
 // Mount the Swagger UI only when explicitly enabled; it publishes the whole API surface
 const docsEnabled = process.env.ENABLE_API_DOCS === "true";
