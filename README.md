@@ -122,6 +122,11 @@ If server start smoothly without showing any error then -
 
 To access the CouchDB ledger UI on browser go to `http://localhost:5984/_utils/#` 
 
+#### Choosing the state database
+Set `STATE_DATABASE=couchdb` or `leveldb` in `Fabric_NetworkApp/.env` (and the same value in `node-sdk-app/.env`) before running `./scripts/start_network.sh`. A value exported in your shell overrides `.env`.
+   - The choice is fixed when the ledger is created. Switching needs `./scripts/remove_network.sh`, wiping `/var/fabric-data` and the generated dirs, then a fresh bring-up. `start_network.sh` refuses to start with a mismatched value.
+   - On `leveldb` there are no CouchDB containers (and no UI on `:5984`), and the rich-query endpoints (`/products/queryByProductOwner`, `/products/queryByProductName`, `/products/queryByProductOwnerWithPagination`) return `501`.
+
 #### Fabric CA Certificate Renewal - [Document](https://docs.google.com/document/d/1eoL_KFoH2jLIeprtTKx73gT3Le-nTqMd_XN26-QyMYs/edit?usp=sharing)
 
 ## Additional AddOn Features

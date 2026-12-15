@@ -37,6 +37,17 @@ class FabricSmartContract extends Contract {
     }
   }
 
+  async _richQuery(run) {
+    try {
+      return await run();
+    } catch (err) {
+      if (/not supported for leveldb/i.test(err.message)) {
+        throw new Error("Rich queries require CouchDB state database (STATE_DATABASE=couchdb)");
+      }
+      throw err;
+    }
+  }
+
   // Only exact-match string selectors on whitelisted fields; blocks CouchDB operators like {"$gt": ""}
   _buildSelector(selectorQueryString) {
     let selector;
@@ -199,7 +210,7 @@ class FabricSmartContract extends Contract {
     const query = { selector: this._buildSelector(selectorQueryString) };
     console.info(`**-- Query: ${JSON.stringify(query)} --**`);
 
-    const iterator = await ctx.stub.getQueryResult(JSON.stringify(query));
+    const iterator = await this._richQuery(() => ctx.stub.getQueryResult(JSON.stringify(query)));
     return JSON.stringify(await this._collect(iterator));
   }
 
@@ -218,7 +229,9 @@ class FabricSmartContract extends Contract {
     }
     console.info(`**-- Query: ${JSON.stringify(query)}, PageSize: ${size}, Bookmark: ${bookmark} --**`);
 
-    const paginationQueryResponse = await ctx.stub.getQueryResultWithPagination(JSON.stringify(query), size, bookmark);
+    const paginationQueryResponse = await this._richQuery(() =>
+      ctx.stub.getQueryResultWithPagination(JSON.stringify(query), size, bookmark)
+    );
     const fetchedRecords = await this._collect(paginationQueryResponse.iterator, size);
     return JSON.stringify({ fetchedRecords, metadata: paginationQueryResponse.metadata });
   }

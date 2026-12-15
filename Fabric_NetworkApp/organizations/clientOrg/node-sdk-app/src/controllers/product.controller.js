@@ -2,6 +2,7 @@
 
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import { ApiError } from "../utils/ApiError.js";
 import { submit, evaluate } from "../services/transaction.service.js";
 import {
   requireStrings,
@@ -19,6 +20,12 @@ const PRODUCT_FIELDS = [
 
 const ok = (res, data, message) =>
   res.status(200).json(new ApiResponse(200, data, message));
+
+const requireCouchDB = () => {
+  if (process.env.STATE_DATABASE?.toLowerCase() === "leveldb") {
+    throw new ApiError(501, "Rich queries are unavailable on LevelDB state database");
+  }
+};
 
 const addProduct = asyncHandler(async (req, res) => {
   const payload = requireStrings(req.body, PRODUCT_FIELDS);
@@ -52,7 +59,9 @@ const updateProductOwner = asyncHandler(async (req, res) => {
   ok(res, { DLT_txnId: txId }, "Product's Owner Updated Successfully");
 });
 
+// requires CouchDB state database to support rich queries
 const queryOnProductOwner = asyncHandler(async (req, res) => {
+  requireCouchDB();
   const [productOwnerName] = requireStrings(req.body, ["productOwnerName"]);
   const result = await evaluate("queryProductData", [
     JSON.stringify({ productOwnerName }),
@@ -60,7 +69,9 @@ const queryOnProductOwner = asyncHandler(async (req, res) => {
   ok(res, result, "Product Query Data Fetched Successfully");
 });
 
+// requires CouchDB state database to support rich queries
 const queryOnProductName = asyncHandler(async (req, res) => {
+  requireCouchDB();
   const [productName] = requireStrings(req.body, ["productName"]);
   const result = await evaluate("queryProductData", [
     JSON.stringify({ productName }),
@@ -68,7 +79,9 @@ const queryOnProductName = asyncHandler(async (req, res) => {
   ok(res, result, "Product Query Data Fetched Successfully");
 });
 
+// requires CouchDB state database to support rich queries
 const queryOnProductOwnerWithPagination = asyncHandler(async (req, res) => {
+  requireCouchDB();
   const [productOwnerName] = requireStrings(req.body, ["productOwnerName"]);
   const pageSize = parsePageSize(req.body?.pageSize);
   const bookmark = requireBookmark(req.body?.bookmark);
