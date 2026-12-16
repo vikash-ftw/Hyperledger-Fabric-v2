@@ -15,6 +15,10 @@ const requireStrings = (obj, fields, maxLen = 256) =>
     return value.trim();
   });
 
+// An empty key means that side of the range is unbounded
+const requireRangeKeys = (obj, fields) =>
+  fields.map((field) => (obj?.[field] === "" ? "" : requireStrings(obj, [field])[0]));
+
 const parsePageSize = (value) => {
   const n = Number(value);
   if (!Number.isInteger(n) || n < 1 || n > MAX_PAGE_SIZE) {
@@ -41,4 +45,4 @@ const requireStringArray = (value, field) => {
   return value;
 };
 
-export { requireStrings, parsePageSize, requireBookmark, requireStringArray };
+export { requireStrings, requireRangeKeys, parsePageSize, requireBookmark, requireStringArray };

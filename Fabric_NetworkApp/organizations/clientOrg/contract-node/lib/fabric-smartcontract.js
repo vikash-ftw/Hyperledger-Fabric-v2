@@ -99,6 +99,36 @@ class FabricSmartContract extends Contract {
     }
   }
 
+  async _collectHistory(iterator, limit = MAX_RESULTS) {
+    const results = [];
+    try {
+      while (true) {
+        const res = await iterator.next();
+        if (res.value) {
+          if (results.length >= limit) {
+            throw new Error(`History exceeds ${limit} records`);
+          }
+          const { txId, timestamp, isDelete, value } = res.value;
+          let Record = null;
+          if (!isDelete) {
+            try {
+              Record = JSON.parse(value.toString("utf8"));
+            } catch (error) {
+              Record = value.toString("utf8");
+            }
+          }
+          const millis = Number(timestamp.seconds) * 1000 + Math.floor(timestamp.nanos / 1e6);
+          results.push({ txId, timestamp: new Date(millis).toISOString(), isDelete, Record });
+        }
+        if (res.done) {
+          return results;
+        }
+      }
+    } finally {
+      await iterator.close();
+    }
+  }
+
   /**
    * Create product
    *
@@ -241,7 +271,7 @@ class FabricSmartContract extends Contract {
     console.info("============= START: getHistoryForKey =============");
     console.info(`-- Key : ${key} --`);
     const iterator = await ctx.stub.getHistoryForKey(key);
-    return JSON.stringify(await this._collect(iterator));
+    return JSON.stringify(await this._collectHistory(iterator));
   }
 
   // Composite Key based data
@@ -314,6 +344,29 @@ class FabricSmartContract extends Contract {
 
     const iterator = await ctx.stub.getStateByRange(startKey, endKey);
     return JSON.stringify(await this._collect(iterator));
+  }
+
+  // Get the data b/w startKey and endKey, one page at a time (read-only transactions only)
+  async getProductDataByRangeWithPagination(ctx, startKey, endKey, pageSize, bookmark) {
+    console.info(
+      "============= START: Performing Query on Product Asset by Range with Pagination Support ============="
+    );
+    const size = Number(pageSize);
+    if (!Number.isInteger(size) || size < 1 || size > MAX_RESULTS) {
+      throw new Error(`pageSize parameter is not a valid number (1-${MAX_RESULTS})!`);
+    }
+    if (typeof bookmark !== "string") {
+      throw new Error("bookmark parameter is not a valid string!");
+    }
+    console.info(`-- startKey: ${startKey}, endKey: ${endKey}, PageSize: ${size}, Bookmark: ${bookmark} --`);
+
+    const { iterator, metadata } = await ctx.stub.getStateByRangeWithPagination(startKey, endKey, size, bookmark);
+    const fetchedRecords = await this._collect(iterator, size);
+    // CouchDB returns endKey as the bookmark of the last page, LevelDB returns ""
+    if (endKey !== "" && metadata.bookmark === endKey) {
+      metadata.bookmark = "";
+    }
+    return JSON.stringify({ fetchedRecords, metadata });
   }
 
 }

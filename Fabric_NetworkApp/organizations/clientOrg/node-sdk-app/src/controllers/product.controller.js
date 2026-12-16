@@ -6,6 +6,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { submit, evaluate } from "../services/transaction.service.js";
 import {
   requireStrings,
+  requireRangeKeys,
   parsePageSize,
   requireBookmark,
   requireStringArray,
@@ -122,6 +123,19 @@ const queryOnProductByKeyRange = asyncHandler(async (req, res) => {
   ok(res, result, "Product Query Data on Key Range is Fetched Successfully");
 });
 
+const queryOnProductByKeyRangeWithPagination = asyncHandler(async (req, res) => {
+  const [startKey, endKey] = requireRangeKeys(req.body, ["startKey", "endKey"]);
+  const pageSize = parsePageSize(req.body?.pageSize);
+  const bookmark = requireBookmark(req.body?.bookmark);
+  const result = await evaluate("getProductDataByRangeWithPagination", [
+    startKey,
+    endKey,
+    String(pageSize),
+    bookmark,
+  ]);
+  ok(res, result, "Product Paginated Query Data on Key Range is Fetched Successfully");
+});
+
 export {
   addProduct,
   getProductById,
@@ -134,4 +148,5 @@ export {
   addProductWithCompositeKey,
   queryOnProductWithPartialCompositeKey,
   queryOnProductByKeyRange,
+  queryOnProductByKeyRangeWithPagination,
 };

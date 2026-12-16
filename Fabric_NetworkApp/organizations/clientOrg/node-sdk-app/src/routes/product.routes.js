@@ -12,7 +12,8 @@ import {
   getTransactionHistory,
   addProductWithCompositeKey,
   queryOnProductWithPartialCompositeKey,
-  queryOnProductByKeyRange
+  queryOnProductByKeyRange,
+  queryOnProductByKeyRangeWithPagination
 } from "../controllers/product.controller.js";
 
 const router = Router();
@@ -43,5 +44,9 @@ router.route("/addProductCompositeKey").post(addProductWithCompositeKey);
 router.route("/queryByPartialCompositeKey").post(queryOnProductWithPartialCompositeKey);
 // query data with key range
 router.route("/queryProductByKeyRange").post(queryOnProductByKeyRange);
+// query data with key range, paginated
+router
+  .route("/queryProductByKeyRangeWithPagination")
+  .post(queryOnProductByKeyRangeWithPagination);
 
 export default router;
