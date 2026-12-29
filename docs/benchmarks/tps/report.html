@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fabric Insert TPS Benchmark</title>
+<title>Fabric Insert TPS Benchmark: CouchDB and LevelDB</title>
 <style>
   :root {
     --bg: #fbfbfa; --fg: #1c1f24; --muted: #5d6570; --panel: #f1f2f1; --line: #d9dcdd; --grid: #e4e7e7;
-    --c1: #2a6f97; --c2: #d98a1f; --c3: #5a8f4e; --ok: #2e7d4f; --bad: #b3261e;
+    --c1: #2a6f97; --c2: #d98a1f; --c3: #5a8f4e; --db1: #8a4f9e; --db2: #1f8a86; --ok: #2e7d4f; --bad: #b3261e;
     --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --serif: ui-serif, Georgia, "Times New Roman", serif;
     color-scheme: light;
@@ -15,7 +15,7 @@
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #14171a; --fg: #e8eaeb; --muted: #9aa3ab; --panel: #1d2125; --line: #2e343a; --grid: #262b30;
-      --c1: #6fb1d6; --c2: #f0b45a; --c3: #8fc382; --ok: #6fcf97; --bad: #f2867f;
+      --c1: #6fb1d6; --c2: #f0b45a; --c3: #8fc382; --db1: #c39bd8; --db2: #62c9c4; --ok: #6fcf97; --bad: #f2867f;
       color-scheme: dark;
     }
   }
@@ -65,14 +65,19 @@
   dt { font-weight: 600; }
   dd { margin: 0; }
   .err { color: var(--bad); }
+  .scroll { overflow-x: auto; }
+  .scroll .chart { min-width: 860px; }
+  .db { display: flex; flex-direction: column; gap: 32px; border-top: 2px solid var(--line); padding-top: 24px; }
+  .db > h2 { font: 400 24px/1.2 var(--serif); }
+  h3 { font-size: 15px; font-weight: 600; margin: 0; }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>Fabric Insert TPS Benchmark</h1>
+    <h1>Fabric Insert TPS Benchmark: CouchDB and LevelDB</h1>
     <p class="lede" id="lede">Loading…</p>
-    <p class="sub">Unique-key <code>addProductData</code> inserts through the REST API (<code>POST /products/addProduct</code>), counted only once committed on the ledger. Fabric 2.2.15, 3 Raft orderers, 2 peers on CouchDB, one host. Measured 8 December 2026.</p>
+    <p class="sub">Unique-key <code>addProductData</code> inserts through the REST API (<code>POST /products/addProduct</code>), counted only once committed on the ledger. Fabric 2.2.15, 3 Raft orderers, 2 peers, one host. Both databases measured back to back on 29 December 2026.</p>
   </header>
 
   <div class="tiles" id="tiles"></div>
@@ -83,52 +88,62 @@
   </section>
 
   <section>
-    <h2>Average TPS by batch size and batch timeout</h2>
-    <p class="note">Bars are the mean of 3 runs. The whisker spans the worst (Min) to the best (Max) run.</p>
-    <div class="legend" data-legend></div>
-    <div class="chart" id="chartTps"></div>
+    <h2>Both state databases, side by side</h2>
+    <p class="note">Mean of 3 runs, whisker from the worst to the best run. Both sweeps ran on the same host on the same day, one after the other, each from a fresh ledger.</p>
+    <div class="legend" id="dbLegend"></div>
+    <div class="scroll"><div class="chart" id="chartDb"></div></div>
   </section>
 
-  <section>
-    <h2>Highest and lowest second</h2>
-    <p class="note">Per-second counts cover each whole second after the first commit. The bar is the run-average TPS; the whisker spans the lowest to the highest single second seen in any of the 3 runs.</p>
-    <div class="legend" data-legend></div>
-    <div class="chart" id="chartSec"></div>
-  </section>
+  <div id="perDb"></div>
 
-  <section>
-    <h2>Transactions per block</h2>
-    <p class="note">Average number of inserts the orderer packed into each block. Only 100 requests are ever in flight, so no block can hold more than 100 transactions.</p>
-    <div class="legend" data-legend></div>
-    <div class="chart" id="chartBlk"></div>
-  </section>
-
-  <section>
-    <h2>Results by batch size</h2>
-    <p class="note">Avg, Max and Min TPS are across all 3 runs: committed inserts divided by the run's wall-clock time. "Rounds 2–3" averages only the two later runs. Per-sec peak and low are the highest and lowest single second across the 3 runs. Latency is request-to-commit time seen by the client, averaged over the 3 runs.</p>
-    <div class="tablewrap">
-      <table id="summaryTable">
-        <thead><tr>
-          <th>Batch timeout</th><th>Avg TPS</th><th>Avg TPS, rounds 2–3</th><th>Max TPS</th><th>Min TPS</th>
-          <th>Per-sec peak</th><th>Per-sec low</th><th>Tx / block</th><th>p50 (ms)</th><th>p95 (ms)</th><th>Failed</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
+  <template id="dbTemplate">
+    <div class="db">
+      <h2 data-title></h2>
+      <section>
+        <h3>Average TPS by batch size and batch timeout</h3>
+        <p class="note">Bars are the mean of 3 runs. The whisker spans the worst (Min) to the best (Max) run.</p>
+        <div class="legend" data-legend></div>
+        <div class="chart" data-chart="tps"></div>
+      </section>
+      <section>
+        <h3>Highest and lowest second</h3>
+        <p class="note">Per-second counts cover each whole second after the first commit. The bar is the run-average TPS; the whisker spans the lowest to the highest single second seen in any of the 3 runs.</p>
+        <div class="legend" data-legend></div>
+        <div class="chart" data-chart="sec"></div>
+      </section>
+      <section>
+        <h3>Transactions per block</h3>
+        <p class="note">Average number of inserts the orderer packed into each block. Only 100 requests are ever in flight, so no block can hold more than 100 transactions.</p>
+        <div class="legend" data-legend></div>
+        <div class="chart" data-chart="blk"></div>
+      </section>
+      <section>
+        <h3>Results by batch size</h3>
+        <p class="note">Avg, Max and Min TPS are across all 3 runs: committed inserts divided by the run's wall-clock time. "Rounds 2–3" averages only the two later runs. Per-sec peak and low are the highest and lowest single second across the 3 runs. Latency is request-to-commit time seen by the client, averaged over the 3 runs.</p>
+        <div class="tablewrap">
+          <table data-table="summary">
+            <thead><tr>
+              <th>Batch timeout</th><th>Avg TPS</th><th>Avg TPS, rounds 2–3</th><th>Max TPS</th><th>Min TPS</th>
+              <th>Per-sec peak</th><th>Per-sec low</th><th>Tx / block</th><th>p50 (ms)</th><th>p95 (ms)</th><th>Failed</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+      <details>
+        <summary>All 36 runs</summary>
+        <div class="tablewrap" style="margin-top: 12px">
+          <table data-table="runs">
+            <thead><tr>
+              <th>Run</th><th>TPS</th><th>Committed</th><th>Failed</th><th>Duration (s)</th><th>First commit (s)</th>
+              <th>Per-sec max</th><th>Per-sec min</th><th>Blocks</th><th>Tx / block</th><th>p50 (ms)</th><th>p95 (ms)</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
     </div>
-  </section>
-
-  <details>
-    <summary>All 36 runs</summary>
-    <div class="tablewrap" style="margin-top: 12px">
-      <table id="runsTable">
-        <thead><tr>
-          <th>Run</th><th>TPS</th><th>Committed</th><th>Failed</th><th>Duration (s)</th><th>First commit (s)</th>
-          <th>Per-sec max</th><th>Per-sec min</th><th>Blocks</th><th>Tx / block</th><th>p50 (ms)</th><th>p95 (ms)</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </details>
+  </template>
 
   <details>
     <summary>Method, environment and caveats</summary>
@@ -139,58 +154,97 @@
       <dd>Committed inserts divided by the time from the first request sent to the last response received. That window includes the ramp-up before the first block commits, so it is slightly below the steady-state rate.</dd>
       <dt>Order and warm-up</dt>
       <dd>Each of the 12 configurations ran 3 times, in three interleaved rounds through the whole grid, so slow drift over the session spreads across configurations. Before each run, 50 unrecorded warm-up inserts ran, and the batch settings were read back from the channel config to confirm they had applied.</dd>
-      <dt>Round 1 was slower</dt>
-      <dd>Round 1 averaged noticeably less than rounds 2 and 3 (see the findings above). Warm-up of the app, chaincode container or CouchDB is the likely cause, but this test did not isolate it, so treat the Min TPS column with that in mind.</dd>
       <dt>Network</dt>
-      <dd>Hyperledger Fabric 2.2.15 with Raft ordering (3 orderers), Org1 with 2 peers on CouchDB 3.4.2, TLS on, Node chaincode <code>smartcontract-node</code> v1. Default endorsement policy, so one Org1 peer endorses each insert.</dd>
+      <dd>Hyperledger Fabric 2.2.15 with Raft ordering (3 orderers), Org1 with 2 peers, TLS on, Node chaincode <code>smartcontract-node</code> v1. Default endorsement policy, so one Org1 peer endorses each insert. The CouchDB sweep used one CouchDB 3.4.2 container per peer; the LevelDB sweep used the peer's embedded LevelDB. Each sweep started from a fresh ledger.</dd>
       <dt>Host</dt>
-      <dd>A single WSL2 machine with 12 cores and 15 GB RAM running all 9 containers, the Express app and the load generator. Absolute numbers depend on this host; the comparison between configurations is the useful part.</dd>
+      <dd>A single WSL2 machine with 12 cores and 15 GB RAM running the network containers, the Express app and the load generator. Absolute numbers depend on this host.</dd>
+      <dt>Comparing the two databases</dt>
+      <dd>The whole LevelDB sweep ran first, then the whole CouchDB sweep. The two were not interleaved, so any drift on the host between them is included in the gap.</dd>
       <dt>App settings during the test</dt>
-      <dd>The app's API rate limiter was effectively off during the test (limits raised to 10,000,000 requests per minute). The limiter has since been removed from the app, so nothing needs changing to repeat the test. Off-chain sync was off.</dd>
+      <dd>Off-chain sync was off. The app has no API rate limiter.</dd>
       <dt>Not tested</dt>
       <dd>Concurrency above 100, which is needed to exercise batch sizes above 100. The channel's <code>PreferredMaxBytes</code> of 512 KB would also start to limit block size at roughly 100 or more inserts per block, so a larger setting would be needed too. Reads, updates and multi-org endorsement were not measured.</dd>
     </dl>
   </details>
 </main>
 
-<script id="data" type="text/csv">
+<script id="data-couchdb" type="text/csv">
 runId,round,batchSize,batchTimeout,total,concurrency,success,failed,durationS,tps,rampUpS,perSecMax,perSecMin,blocks,txPerBlock,latAvgMs,latP50Ms,latP95Ms,latMaxMs
-R1 10 / 250ms,1,10,250ms,1000,100,1000,0,16.988,58.86,1.351,70,39,102,9.8,1664.5,1629.3,2313.5,2708.4
-R1 10 / 1s,1,10,1s,1000,100,1000,0,10.529,94.97,0.811,110,90,100,10,1010.7,983,1260.7,1682.1
-R1 10 / 2s,1,10,2s,1000,100,1000,0,14.617,68.41,0.593,120,50,100,10,1429.4,1523.5,2026.4,2206.1
-R1 50 / 250ms,1,50,250ms,1000,100,1000,0,14.677,68.14,0.996,100,46,45,22.22,1436,1444.1,1948.8,2421.9
-R1 50 / 1s,1,50,1s,1000,100,1000,0,12.987,77,0.898,100,50,20,50,1285.4,1315.1,1745.3,2111.4
-R1 50 / 2s,1,50,2s,1000,100,1000,0,10.678,93.65,0.704,150,50,20,50,1054.4,1040.4,1442.9,1906
-R1 100 / 250ms,1,100,250ms,1000,100,1000,0,11.618,86.07,0.822,156,47,31,32.26,1129.9,1064.4,1610.1,2011.8
-R1 100 / 1s,1,100,1s,1000,100,1000,0,11.902,84.02,1.092,100,1,10,100,1184.7,1180.4,1337.3,1401.1
-R1 100 / 2s,1,100,2s,1000,100,1000,0,8.369,119.5,0.773,200,100,10,100,832.2,792.7,1079.3,1118.8
-R1 500 / 250ms,1,500,250ms,1000,100,1000,0,8.495,117.71,0.791,180,100,19,52.63,820.3,794.5,1137,1212.9
-R1 500 / 1s,1,500,1s,1000,100,1000,0,15.289,65.41,1.63,100,0,10,100,1524.8,1531.5,1657.5,1694.8
-R1 500 / 2s,1,500,2s,1000,100,1000,0,25.393,39.38,2.621,100,0,10,100,2534.8,2540.6,2644.1,2687.7
-R2 10 / 250ms,2,10,250ms,1000,100,1000,0,11.66,85.77,0.676,101,70,100,10,1114.4,1090,1365.9,1531.7
-R2 10 / 1s,2,10,1s,1000,100,1000,0,13.272,75.34,0.645,110,60,100,10,1272.1,1273,1686.9,1867.6
-R2 10 / 2s,2,10,2s,1000,100,1000,0,10.938,91.43,0.571,110,80,100,10,1045.7,999.2,1272.2,1385
-R2 50 / 250ms,2,50,250ms,1000,100,1000,0,6.563,152.36,0.67,190,110,20,50,641.6,622.2,916.5,977.6
-R2 50 / 1s,2,50,1s,1000,100,1000,0,6.728,148.64,0.591,200,145,20,50,662.2,638.7,889.9,1063.2
-R2 50 / 2s,2,50,2s,1000,100,1000,0,7.697,129.91,0.8,200,100,20,50,757.1,755.3,1100.3,1217.8
-R2 100 / 250ms,2,100,250ms,1000,100,1000,0,7.14,140.05,0.769,201,100,11,90.91,709.3,700.2,787.9,821.3
-R2 100 / 1s,2,100,1s,1000,100,1000,0,6.98,143.26,0.728,200,100,10,100,694.2,687.9,762.5,794.6
-R2 100 / 2s,2,100,2s,1000,100,1000,0,6.938,144.12,0.732,200,100,10,100,689.8,681.6,757.9,784.8
-R2 500 / 250ms,2,500,250ms,1000,100,1000,0,7.966,125.53,0.77,202,100,11,90.91,791.4,791.3,832.7,872.1
-R2 500 / 1s,2,500,1s,1000,100,1000,0,14.996,66.68,1.551,100,0,10,100,1495.9,1511.9,1569.6,1602.5
-R2 500 / 2s,2,500,2s,1000,100,1000,0,25.127,39.8,2.507,100,0,10,100,2508.7,2504.7,2672.4,2715.8
-R3 10 / 250ms,3,10,250ms,1000,100,1000,0,9.662,103.5,0.605,120,100,100,10,926.3,931.4,1020.7,1362.2
-R3 10 / 1s,3,10,1s,1000,100,1000,0,9.833,101.7,0.579,110,104,100,10,939,938.2,1021,1372.3
-R3 10 / 2s,3,10,2s,1000,100,1000,0,10.054,99.47,0.539,110,100,100,10,961,954.1,1037.8,1411.9
-R3 50 / 250ms,3,50,250ms,1000,100,1000,0,6.629,150.84,0.626,177,149,25,40,642.8,612.2,950.6,1071.5
-R3 50 / 1s,3,50,1s,1000,100,1000,0,6.509,153.63,0.612,200,150,20,50,642.4,631.2,893.8,937.3
-R3 50 / 2s,3,50,2s,1000,100,1000,0,6.62,151.06,0.583,200,133,20,50,651,637.4,870.5,1030.4
-R3 100 / 250ms,3,100,250ms,1000,100,1000,0,7.278,137.41,0.817,201,100,11,90.91,722.7,697.3,863.2,890.6
-R3 100 / 1s,3,100,1s,1000,100,1000,0,7.079,141.27,0.77,200,100,10,100,703.8,695.3,797.8,828.2
-R3 100 / 2s,3,100,2s,1000,100,1000,0,7.265,137.64,0.806,200,100,10,100,722.7,716.3,826.1,861.5
-R3 500 / 250ms,3,500,250ms,1000,100,1000,0,8.219,121.67,0.787,200,100,13,76.92,817.6,823,885.8,1196.4
-R3 500 / 1s,3,500,1s,1000,100,1000,0,15.172,65.91,1.602,100,0,10,100,1513.7,1518.9,1626.4,1665.5
-R3 500 / 2s,3,500,2s,1000,100,1000,0,25.078,39.88,2.577,100,0,10,100,2503.8,2517.7,2620.8,2660.8
+R1 10 / 250ms,1,10,250ms,1000,100,1000,0,8.245,121.28,0.577,137,123,100,10,789.8,781.2,923.9,1236.1
+R1 10 / 1s,1,10,1s,1000,100,1000,0,8.264,121.01,0.522,130,120,100,10,791.3,787,870.6,1209.7
+R1 10 / 2s,1,10,2s,1000,100,1000,0,8.415,118.83,0.49,130,120,100,10,806.4,806.5,889.6,1240.5
+R1 50 / 250ms,1,50,250ms,1000,100,1000,0,5.731,174.49,0.624,200,195,21,47.62,552.5,533,782.3,837.7
+R1 50 / 1s,1,50,1s,1000,100,1000,0,5.526,180.97,0.548,200,200,20,50,545,538.3,737.5,790.6
+R1 50 / 2s,1,50,2s,1000,100,1000,0,5.367,186.31,0.536,250,150,20,50,528.7,527.1,715,744.4
+R1 100 / 250ms,1,100,250ms,1000,100,1000,0,6.644,150.51,0.699,201,100,11,90.91,660.2,641.2,789.6,859.7
+R1 100 / 1s,1,100,1s,1000,100,1000,0,6.009,166.42,0.678,200,100,10,100,597.7,590.9,694.1,728.4
+R1 100 / 2s,1,100,2s,1000,100,1000,0,5.982,167.17,0.677,200,145,10,100,595.1,586.9,693.3,725.3
+R1 500 / 250ms,1,500,250ms,1000,100,1000,0,7.228,138.35,0.724,208,100,12,83.33,714.2,713.5,768.5,810.1
+R1 500 / 1s,1,500,1s,1000,100,1000,0,14.169,70.57,1.466,100,0,10,100,1413.7,1419.6,1498.5,1529.9
+R1 500 / 2s,1,500,2s,1000,100,1000,0,24.134,41.44,2.475,100,0,10,100,2409.7,2423.1,2485.7,2517.3
+R2 10 / 250ms,2,10,250ms,1000,100,1000,0,8.889,112.5,0.62,130,110,100,10,851.7,837.9,951.7,1301.1
+R2 10 / 1s,2,10,1s,1000,100,1000,0,8.645,115.68,0.466,130,118,100,10,822,825.7,859.3,1164.7
+R2 10 / 2s,2,10,2s,1000,100,1000,0,8.515,117.44,0.504,130,120,100,10,816.7,818.3,899.1,1215.7
+R2 50 / 250ms,2,50,250ms,1000,100,1000,0,5.413,184.75,0.605,200,200,20,50,532.8,515.2,748,804.8
+R2 50 / 1s,2,50,1s,1000,100,1000,0,5.213,191.85,0.548,250,200,20,50,506.7,500.9,706.9,750.5
+R2 50 / 2s,2,50,2s,1000,100,1000,0,5.46,183.16,0.656,200,200,20,50,531.4,513.2,833.2,892.6
+R2 100 / 250ms,2,100,250ms,1000,100,1000,0,6.263,159.66,0.692,201,100,11,90.91,622.3,605.1,716.6,751.8
+R2 100 / 1s,2,100,1s,1000,100,1000,0,5.958,167.85,0.647,200,100,10,100,592.6,585.3,667.4,705.6
+R2 100 / 2s,2,100,2s,1000,100,1000,0,6.009,166.42,0.683,200,100,10,100,597.3,583.1,713.3,742.6
+R2 500 / 250ms,2,500,250ms,1000,100,1000,0,7.064,141.57,0.722,202,100,11,90.91,701.8,696.9,770.1,800.1
+R2 500 / 1s,2,500,1s,1000,100,1000,0,14.165,70.6,1.478,100,0,10,100,1413.2,1421.7,1491.8,1525.4
+R2 500 / 2s,2,500,2s,1000,100,1000,0,24.137,41.43,2.503,100,0,10,100,2409.7,2418.4,2507.9,2540.8
+R3 10 / 250ms,3,10,250ms,1000,100,1000,0,8.937,111.89,0.534,120,110,100,10,848.1,833.9,943,1314.4
+R3 10 / 1s,3,10,1s,1000,100,1000,0,9.315,107.35,0.508,130,103,100,10,893.1,900.1,985.3,1247.4
+R3 10 / 2s,3,10,2s,1000,100,1000,0,8.786,113.81,0.458,120,110,100,10,842.7,848.2,890.2,1199.3
+R3 50 / 250ms,3,50,250ms,1000,100,1000,0,5.827,171.61,0.571,250,170,24,41.67,555.2,509.8,769.4,919.5
+R3 50 / 1s,3,50,1s,1000,100,1000,0,5.658,176.74,0.566,200,152,20,50,552.6,557.8,768.5,830.9
+R3 50 / 2s,3,50,2s,1000,100,1000,0,5.529,180.86,0.591,215,185,20,50,544,536,772.7,852.4
+R3 100 / 250ms,3,100,250ms,1000,100,1000,0,6.304,158.64,0.68,202,100,11,90.91,625.6,615.6,704.6,733.7
+R3 100 / 1s,3,100,1s,1000,100,1000,0,5.969,167.53,0.689,200,137,10,100,593.6,580,705.9,739.3
+R3 100 / 2s,3,100,2s,1000,100,1000,0,6.148,162.65,0.682,200,101,10,100,611.3,607,694,725.7
+R3 500 / 250ms,3,500,250ms,1000,100,1000,0,7.086,141.12,0.721,201,100,11,90.91,704.4,700.4,761.2,787.2
+R3 500 / 1s,3,500,1s,1000,100,1000,0,14.271,70.07,1.494,100,0,10,100,1423.6,1433.9,1510.7,1541.5
+R3 500 / 2s,3,500,2s,1000,100,1000,0,24.194,41.33,2.474,100,0,10,100,2416,2430.2,2491.4,2522.1
+</script>
+<script id="data-leveldb" type="text/csv">
+runId,round,batchSize,batchTimeout,total,concurrency,success,failed,durationS,tps,rampUpS,perSecMax,perSecMin,blocks,txPerBlock,latAvgMs,latP50Ms,latP95Ms,latMaxMs
+R1 10 / 250ms,1,10,250ms,1000,100,1000,0,5.887,169.85,0.507,190,150,100,10,578.5,562.7,812.2,1085.8
+R1 10 / 1s,1,10,1s,1000,100,1000,0,5.444,183.69,0.48,200,180,100,10,531.9,532.4,723.3,934.6
+R1 10 / 2s,1,10,2s,1000,100,1000,0,5.027,198.92,0.439,210,196,100,10,489.8,490.3,653.8,854.2
+R1 50 / 250ms,1,50,250ms,1000,100,1000,0,4.616,216.64,0.508,250,200,20,50,452.9,445.8,595.5,765.1
+R1 50 / 1s,1,50,1s,1000,100,1000,0,4.619,216.48,0.473,250,200,20,50,454.9,455.2,632.8,672
+R1 50 / 2s,1,50,2s,1000,100,1000,0,4.628,216.09,0.495,250,200,20,50,456.2,450.7,647.1,695.4
+R1 100 / 250ms,1,100,250ms,1000,100,1000,0,5.338,187.33,0.613,201,200,11,90.91,529.7,517.3,640.2,677.8
+R1 100 / 1s,1,100,1s,1000,100,1000,0,4.943,202.33,0.573,284,200,10,100,491,482.1,589.3,613.2
+R1 100 / 2s,1,100,2s,1000,100,1000,0,5.378,185.95,0.654,200,200,10,100,533.9,522.5,664.8,707.6
+R1 500 / 250ms,1,500,250ms,1000,100,1000,0,6.54,152.89,0.612,201,124,18,55.56,633.3,631.4,805.5,950
+R1 500 / 1s,1,500,1s,1000,100,1000,0,13.765,72.65,1.453,100,0,10,100,1372.3,1377.5,1511.9,1550.2
+R1 500 / 2s,1,500,2s,1000,100,1000,0,23.559,42.45,2.446,100,0,10,100,2351.4,2363.5,2491.9,2546.9
+R2 10 / 250ms,2,10,250ms,1000,100,1000,0,5.838,171.3,0.56,180,170,100,10,572.8,567.1,802,1073.7
+R2 10 / 1s,2,10,1s,1000,100,1000,0,5.952,168,0.534,180,160,100,10,582.4,573.5,764.3,1002.3
+R2 10 / 2s,2,10,2s,1000,100,1000,0,5.699,175.46,0.501,190,170,100,10,557.4,555.8,724.3,969.2
+R2 50 / 250ms,2,50,250ms,1000,100,1000,0,5.496,181.96,0.493,229,146,22,45.45,512.5,501.6,729.7,852.8
+R2 50 / 1s,2,50,1s,1000,100,1000,0,4.867,205.47,0.529,250,200,20,50,480.3,475.2,662.8,736.2
+R2 50 / 2s,2,50,2s,1000,100,1000,0,5.243,190.75,0.626,200,200,20,50,512.5,498.7,781.4,857
+R2 100 / 250ms,2,100,250ms,1000,100,1000,0,5.547,180.27,0.618,202,200,11,90.91,549.9,533.1,637.1,675
+R2 100 / 1s,2,100,1s,1000,100,1000,0,5.341,187.23,0.635,200,200,10,100,529.5,519.9,645,675
+R2 100 / 2s,2,100,2s,1000,100,1000,0,5.312,188.25,0.625,200,200,10,100,527.4,515.8,641.9,680.6
+R2 500 / 250ms,2,500,250ms,1000,100,1000,0,6.446,155.15,0.681,201,100,11,90.91,640.1,639.3,699.8,728.8
+R2 500 / 1s,2,500,1s,1000,100,1000,0,13.652,73.25,1.409,100,0,10,100,1361.5,1377.7,1431.5,1469.1
+R2 500 / 2s,2,500,2s,1000,100,1000,0,23.498,42.56,2.401,100,0,10,100,2346.1,2360.1,2456.7,2488.8
+R3 10 / 250ms,3,10,250ms,1000,100,1000,0,5.846,171.07,0.468,180,170,100,10,573.8,572.2,771.7,1011.6
+R3 10 / 1s,3,10,1s,1000,100,1000,0,5.58,179.23,0.484,237,162,100,10,544.7,542.2,736,942.7
+R3 10 / 2s,3,10,2s,1000,100,1000,0,6.517,153.45,0.569,180,140,100,10,640.1,643,812.4,1051.5
+R3 50 / 250ms,3,50,250ms,1000,100,1000,0,4.961,201.56,0.503,250,200,21,47.62,472.3,472.1,653.5,747.2
+R3 50 / 1s,3,50,1s,1000,100,1000,0,6.076,164.59,0.765,250,123,20,50,596.7,591.7,905.9,1100.8
+R3 50 / 2s,3,50,2s,1000,100,1000,0,4.461,224.16,0.505,250,200,20,50,434.4,429.4,649.8,693.3
+R3 100 / 250ms,3,100,250ms,1000,100,1000,0,5.14,194.54,0.575,210,200,11,90.91,505.6,494.9,595,627
+R3 100 / 1s,3,100,1s,1000,100,1000,0,4.921,203.19,0.603,283,200,10,100,488.9,476.3,620.5,654.2
+R3 100 / 2s,3,100,2s,1000,100,1000,0,4.914,203.49,0.582,291,200,10,100,488.2,475.5,599,628.6
+R3 500 / 250ms,3,500,250ms,1000,100,1000,0,6.026,165.95,0.619,213,100,11,90.91,592.2,588.8,689.1,744.6
+R3 500 / 1s,3,500,1s,1000,100,1000,0,13.296,75.21,1.384,100,0,10,100,1325.5,1334.4,1401.3,1424.8
+R3 500 / 2s,3,500,2s,1000,100,1000,0,23.152,43.19,2.373,100,0,10,100,2311.6,2317,2397.7,2430.7
 </script>
 <script>
 const TIMEOUTS = ['250ms', '1s', '2s'];
@@ -199,9 +253,13 @@ const COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)'];
 const NUM_FIELDS = ['round', 'batchSize', 'total', 'concurrency', 'success', 'failed', 'durationS', 'tps', 'rampUpS',
   'perSecMax', 'perSecMin', 'blocks', 'txPerBlock', 'latAvgMs', 'latP50Ms', 'latP95Ms', 'latMaxMs'];
 
+const DBS = [{ key: 'couchdb', name: 'CouchDB' }, { key: 'leveldb', name: 'LevelDB' }];
+const DB_COLORS = ['var(--db1)', 'var(--db2)'];
+
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const f1 = (v) => v.toFixed(1);
 const fInt = (v) => Math.round(v).toLocaleString('en-US');
+const cfgKey = (r) => `${r.batchSize} / ${r.batchTimeout}`;
 
 function parseCSV(text) {
   const [head, ...lines] = text.trim().split(/\r?\n/);
@@ -280,32 +338,37 @@ function groupedChart(host, summary, o) {
   const step = niceStep(top / 5);
   const yMax = Math.ceil(top / step) * step;
   const y = (v) => H - m.b - (v / yMax) * (H - m.b - m.t);
-  const gw = (W - m.l - m.r) / SIZES.length;
+  const groups = o.groups || SIZES;
+  const series = o.series || TIMEOUTS;
+  const groupOf = o.groupOf || ((r) => r.batchSize);
+  const seriesOf = o.seriesOf || ((r) => r.batchTimeout);
+  const colors = o.colors || COLORS;
+  const gw = (W - m.l - m.r) / groups.length;
   const inner = gw * 0.8;
-  const slot = inner / TIMEOUTS.length;
+  const slot = inner / series.length;
   const bw = slot * 0.84;
 
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${o.yLabel} by batch size, grouped by batch timeout` });
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.label || `${o.yLabel} by batch size, grouped by batch timeout` });
   for (let v = 0; v <= yMax + 1e-9; v += step) {
     svgEl('line', { class: 'grid', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }, svg);
     const t = svgEl('text', { class: 'tick', x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, svg);
     t.textContent = fInt(v);
   }
   svgEl('line', { class: 'axis', x1: m.l, x2: W - m.r, y1: y(0), y2: y(0) }, svg);
-  SIZES.forEach((s, i) => {
+  groups.forEach((s, i) => {
     const t = svgEl('text', { class: 'tick', x: m.l + gw * i + gw / 2, y: H - m.b + 18, 'text-anchor': 'middle' }, svg);
     t.textContent = s;
   });
-  svgEl('text', { class: 'axis-title', x: (m.l + W - m.r) / 2, y: H - 6, 'text-anchor': 'middle' }, svg).textContent = 'MaxMessageCount (batch size)';
+  svgEl('text', { class: 'axis-title', x: (m.l + W - m.r) / 2, y: H - 6, 'text-anchor': 'middle' }, svg).textContent = o.xLabel || 'MaxMessageCount (batch size)';
   svgEl('text', { class: 'axis-title', x: m.l, y: 12 }, svg).textContent = o.yLabel;
 
   const tip = el('div', { class: 'tip', hidden: '' });
   for (const r of summary) {
-    const i = SIZES.indexOf(r.batchSize);
-    const j = TIMEOUTS.indexOf(r.batchTimeout);
+    const i = groups.indexOf(groupOf(r));
+    const j = series.indexOf(seriesOf(r));
     const x = m.l + gw * i + (gw - inner) / 2 + slot * j + (slot - bw) / 2;
     const g = svgEl('g', {}, svg);
-    svgEl('rect', { x, y: y(r[o.value]), width: bw, height: y(0) - y(r[o.value]), rx: 2, fill: COLORS[j] }, g);
+    svgEl('rect', { x, y: y(r[o.value]), width: bw, height: y(0) - y(r[o.value]), rx: 2, fill: colors[j] }, g);
     if (o.low) {
       const cx = x + bw / 2;
       const cap = bw * 0.25;
@@ -333,9 +396,8 @@ function groupedChart(host, summary, o) {
   host.replaceChildren(svg, tip);
 }
 
-function renderTables(runs, summary, best) {
-  const body = document.querySelector('#summaryTable tbody');
-  body.replaceChildren();
+function renderTables(root, runs, summary, best) {
+  const body = root.querySelector('[data-table="summary"] tbody');
   for (const size of SIZES) {
     const rows = summary.filter((r) => r.batchSize === size).sort(sortCfg);
     body.append(el('tr', { class: 'group' }, el('td', { colspan: 11 }, `Batch size ${size} (MaxMessageCount)`)));
@@ -347,86 +409,113 @@ function renderTables(runs, summary, best) {
       body.append(el('tr', r.config === best.config ? { class: 'best' } : {}, first, ...cells.map((c) => el('td', {}, c))));
     }
   }
-  const rb = document.querySelector('#runsTable tbody');
-  rb.replaceChildren();
+  const rb = root.querySelector('[data-table="runs"] tbody');
   for (const r of [...runs].sort((a, b) => sortCfg(a, b) || a.round - b.round)) {
     const cells = [r.runId, r.tps, r.success, r.failed, r.durationS, r.rampUpS, r.perSecMax, r.perSecMin, r.blocks, r.txPerBlock, r.latP50Ms, r.latP95Ms];
     rb.append(el('tr', {}, ...cells.map((c) => el('td', {}, String(c)))));
   }
 }
 
-function renderText(runs, summary, best, bestWarm) {
-  const base = summary.find((r) => r.config === '10 / 2s');
-  const get = (cfg) => summary.find((r) => r.config === cfg);
-  const gain = (best.avgTps / base.avgTps - 1) * 100;
-  document.getElementById('lede').textContent =
-    `${best.config} gave the highest average insert throughput at ${f1(best.avgTps)} TPS, ${f1(Math.abs(gain))}% ${gain >= 0 ? 'above' : 'below'} ` +
-    `the channel's original 10 / 2s setting (${f1(base.avgTps)} TPS). Leaving out round 1, ${bestWarm.config} leads at ${f1(bestWarm.avgTpsWarm)} TPS.`;
+function renderText(data) {
+  const at = (d, cfg) => d.summary.find((r) => r.config === cfg);
+  document.getElementById('lede').textContent = data.map((d) =>
+    `${d.name}: ${d.best.config} gave the highest average insert throughput at ${f1(d.best.avgTps)} TPS, against ${f1(at(d, '10 / 2s').avgTps)} TPS for the channel's original 10 / 2s setting.`).join(' ');
 
-  const peak = runs.reduce((a, b) => (b.tps > a.tps ? b : a));
+  const runs = data.flatMap((d) => d.runs);
   const tiles = [
-    ['Best average TPS', f1(best.avgTps), `${best.config}, mean of 3 runs`],
-    ['Original setting (10 / 2s)', f1(base.avgTps), 'average TPS, mean of 3 runs'],
-    ['Highest single run', f1(peak.tps), `${peak.batchSize} / ${peak.batchTimeout}, round ${peak.round}`],
+    ...data.map((d) => [`${d.name}: best average TPS`, f1(d.best.avgTps), `${d.best.config}, mean of 3 runs`]),
+    ...data.map((d) => [`${d.name}: original 10 / 2s`, f1(at(d, '10 / 2s').avgTps), 'average TPS, mean of 3 runs']),
     ['Inserts committed', fInt(runs.reduce((a, r) => a + r.success, 0)), `${fInt(runs.reduce((a, r) => a + r.failed, 0))} failed across ${runs.length} runs`],
   ];
   document.getElementById('tiles').replaceChildren(...tiles.map(([l, n, m]) =>
     el('div', { class: 'tile' }, el('span', { class: 'label' }, l), el('span', { class: 'num' }, n), el('span', { class: 'meta' }, m))));
 
-  const rounds = byRound(runs);
-  const items = [
-    ['Keep MaxMessageCount at or below the number of requests in flight. ',
-      `A block is cut as soon as it holds MaxMessageCount transactions. With 100 requests in flight, batch 500 can never fill, so each block waits out its timeout: 500 / 2s averaged ${f1(get('500 / 2s').avgTps)} TPS and 500 / 1s ${f1(get('500 / 1s').avgTps)} TPS, with ${f1(get('500 / 2s').avgTxPerBlock)} transactions per block.`],
-    ['Batch size 10 is too small. ',
-      `It cuts about 100 blocks per 1,000 inserts and stayed near ${f1(get('10 / 1s').avgTpsWarm)} TPS in rounds 2–3 (10 / 1s), whatever the timeout.`],
-    ['Batch size 50 to 100 suits this load. ',
-      `In rounds 2–3, 50 / 250ms reached ${f1(get('50 / 250ms').avgTpsWarm)} TPS, 50 / 1s ${f1(get('50 / 1s').avgTpsWarm)} and 100 / 2s ${f1(get('100 / 2s').avgTpsWarm)}. Here the timeout barely matters, because blocks fill on count before it expires.`],
-    ['A short timeout rescues an oversized batch. ',
-      `500 / 250ms averaged ${f1(get('500 / 250ms').avgTps)} TPS against ${f1(get('500 / 2s').avgTps)} for 500 / 2s, because blocks are cut every 250 ms instead of every 2 s.`],
-    ['Round 1 ran slower. ',
-      `Mean TPS across all 12 configurations was ${f1(rounds[0])} in round 1, ${f1(rounds[1])} in round 2 and ${f1(rounds[2])} in round 3, so most Min TPS figures come from round 1. Use the rounds 2–3 column when tuning.`],
-  ];
+  const items = findings(data, at);
   document.getElementById('findings').replaceChildren(...items.map(([b, t]) => el('li', {}, el('b', {}, b), t)));
 }
 
-function renderLegends() {
-  for (const host of document.querySelectorAll('[data-legend]')) {
-    host.replaceChildren(...TIMEOUTS.map((t, i) => {
-      const sw = el('i');
-      sw.style.background = COLORS[i];
-      return el('span', {}, sw, `Timeout ${t}`);
-    }));
-  }
+function findings(data, at) {
+  const [couch, level] = data;
+  const tps = (d, cfg) => f1(at(d, cfg).avgTps);
+  const range = (d, cfg) => `${f1(at(d, cfg).minTps)} to ${f1(at(d, cfg).maxTps)}`;
+  const gain = (cfg) => Math.round((at(level, cfg).avgTps / at(couch, cfg).avgTps - 1) * 100);
+  return [
+    ['LevelDB averaged higher at all 12 settings. ',
+      `At the original 10 / 2s setting it averaged ${tps(level, '10 / 2s')} TPS against ${tps(couch, '10 / 2s')} on CouchDB (${gain('10 / 2s')}% more). At the best setting for both, 50 / 2s, the gap narrowed to ${tps(level, '50 / 2s')} against ${tps(couch, '50 / 2s')} (${gain('50 / 2s')}% more).`],
+    ['Batch size 50 gave the highest average on both. ',
+      `100 came close: 100 / 1s averaged ${tps(couch, '100 / 1s')} TPS on CouchDB and ${tps(level, '100 / 1s')} on LevelDB.`],
+    ['Batch size 10 holds CouchDB back most. ',
+      `It cuts about 100 blocks per 1,000 inserts. CouchDB stayed near ${tps(couch, '10 / 2s')} TPS whatever the timeout, against ${tps(couch, '50 / 2s')} at batch size 50.`],
+    ['An oversized batch nearly erases the difference. ',
+      `With 100 requests in flight, batch 500 can never fill, so blocks wait for the timeout. 500 / 2s averaged ${tps(couch, '500 / 2s')} TPS on CouchDB and ${tps(level, '500 / 2s')} on LevelDB.`],
+    ['LevelDB runs varied more. ',
+      `50 / 1s ranged from ${range(level, '50 / 1s')} TPS on LevelDB and from ${range(couch, '50 / 1s')} on CouchDB. Gaps of a few percent between LevelDB settings are within that spread.`],
+  ];
 }
 
-function renderCharts(summary) {
-  groupedChart(document.getElementById('chartTps'), summary, {
+function fillLegend(host, labels, colors) {
+  host.replaceChildren(...labels.map((label, i) => {
+    const sw = el('i');
+    sw.style.background = colors[i];
+    return el('span', {}, sw, label);
+  }));
+}
+
+function renderCharts(root, summary) {
+  const chart = (name) => root.querySelector(`[data-chart="${name}"]`);
+  groupedChart(chart('tps'), summary, {
     value: 'avgTps', low: 'minTps', high: 'maxTps', yLabel: 'TPS (committed inserts / s)',
     tip: (r) => [['Avg', f1(r.avgTps)], ['Max run', f1(r.maxTps)], ['Min run', f1(r.minTps)]],
   });
-  groupedChart(document.getElementById('chartSec'), summary, {
+  groupedChart(chart('sec'), summary, {
     value: 'avgTps', low: 'perSecLow', high: 'perSecPeak', yLabel: 'Commits per second',
     tip: (r) => [['Run-average TPS', f1(r.avgTps)], ['Highest second', fInt(r.perSecPeak)], ['Lowest second', fInt(r.perSecLow)]],
   });
-  groupedChart(document.getElementById('chartBlk'), summary, {
+  groupedChart(chart('blk'), summary, {
     value: 'avgTxPerBlock', yLabel: 'Transactions per block',
     tip: (r) => [['Avg tx / block', f1(r.avgTxPerBlock)], ['Avg TPS', f1(r.avgTps)]],
   });
 }
 
+function renderComparison(data) {
+  const rows = data.flatMap((d) => d.summary.map((r) => ({ ...r, db: d.name })));
+  groupedChart(document.getElementById('chartDb'), rows, {
+    value: 'avgTps', low: 'minTps', high: 'maxTps', yLabel: 'TPS (committed inserts / s)',
+    label: 'Average TPS on CouchDB and LevelDB for each batch setting',
+    xLabel: 'Batch size / batch timeout', groups: data[0].summary.map((r) => r.config), groupOf: cfgKey,
+    series: DBS.map((d) => d.name), seriesOf: (r) => r.db, colors: DB_COLORS,
+    tip: (r) => [['Database', r.db], ['Avg', f1(r.avgTps)], ['Max run', f1(r.maxTps)], ['Min run', f1(r.minTps)]],
+  });
+}
+
 function init() {
-  const runs = parseCSV(document.getElementById('data').textContent);
-  const summary = summarize(runs);
-  const best = pickBest(summary, 'avgTps');
-  const bestWarm = pickBest(summary, 'avgTpsWarm');
-  renderLegends();
-  renderText(runs, summary, best, bestWarm);
-  renderTables(runs, summary, best);
-  renderCharts(summary);
+  const data = DBS.map((db) => {
+    const runs = parseCSV(document.getElementById(`data-${db.key}`).textContent);
+    const summary = summarize(runs).sort(sortCfg);
+    return { ...db, runs, summary, best: pickBest(summary, 'avgTps') };
+  });
+  renderText(data);
+  fillLegend(document.getElementById('dbLegend'), DBS.map((d) => d.name), DB_COLORS);
+
+  const template = document.getElementById('dbTemplate');
+  for (const d of data) {
+    const root = template.content.firstElementChild.cloneNode(true);
+    root.querySelector('[data-title]').textContent = d.name;
+    for (const host of root.querySelectorAll('[data-legend]')) fillLegend(host, TIMEOUTS.map((t) => `Timeout ${t}`), COLORS);
+    renderTables(root, d.runs, d.summary, d.best);
+    document.getElementById('perDb').append(root);
+    d.root = root;
+  }
+
+  const draw = () => {
+    renderComparison(data);
+    for (const d of data) renderCharts(d.root, d.summary);
+  };
+  draw();
   let pending;
   window.addEventListener('resize', () => {
     cancelAnimationFrame(pending);
-    pending = requestAnimationFrame(() => renderCharts(summary));
+    pending = requestAnimationFrame(draw);
   });
 }
 

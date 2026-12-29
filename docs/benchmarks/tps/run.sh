@@ -1,11 +1,13 @@
 #!/bin/bash
 # Sweeps BatchSize x BatchTimeout, 3 interleaved rounds, 1000 unique inserts @ 100 in flight via the REST API.
 # Needs a running network, a deployed chaincode and the node-sdk-app running on :8000 (npm start).
-# Appends one JSON line per run to results.jsonl and skips runs already recorded there, so it can be resumed.
+# Appends one JSON line per run to results-<stateDb>.jsonl and skips runs already recorded there, so it can be resumed.
 set -u
 BENCH=$(cd "$(dirname "$0")" && pwd)
 NET=${NET:-$(cd "$BENCH/../../../Fabric_NetworkApp" && pwd)}
-RESULTS=$BENCH/results.jsonl
+# the state DB the ledger was created with, not whatever .env says now
+STATE_DB=$(cat "$NET/system-genesis-block/.statedb") || exit 1
+RESULTS=$BENCH/results-$STATE_DB.jsonl
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 SIZES=(10 50 100 500)
@@ -32,6 +34,7 @@ live_config() {
 }
 
 read cur_size cur_timeout < <(live_config)
+echo "state db: $STATE_DB"
 echo "start config: size=$cur_size timeout=$cur_timeout"
 orig_size=$cur_size
 orig_timeout=$cur_timeout

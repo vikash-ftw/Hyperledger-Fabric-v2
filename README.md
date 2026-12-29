@@ -10,9 +10,25 @@
 
 - Download or check the required dependencies: [Dependencies](https://docs.google.com/document/d/1cF6vgNphqKYm4eFN2bJQcwKCz01P7u8SSJJ9oXDqGSs/edit?usp=sharing)
 
-1. Make sure to remove `hyperledger` directory (if present) under `/var` directory on our system.
+##### Choosing the state database
+Set `STATE_DATABASE=couchdb` or `leveldb` in `Fabric_NetworkApp/.env` (and the same value in `node-sdk-app/.env`) before running `./scripts/start_network.sh`. A value exported in your shell overrides `.env`.
+   - The choice is fixed when the ledger is created. Switching needs `./scripts/remove_network.sh`, wiping `/var/fabric-data` and the generated dirs, then a fresh bring-up. `start_network.sh` refuses to start with a mismatched value.
+   - On `leveldb` there are no CouchDB containers (and no UI on `:5984`), and the rich-query support.
 
-2. Run this script to install all fabric binaries of specific version mentioned in script.
+##### Important check before you begin
+
+> [!IMPORTANT]
+> A fresh setup must not reuse data from an earlier run. Check for the `/var/fabric-data` directory (ledger data of peers, orderers and couchDB) and remove it if present. If you have run this setup before, also remove `organizations/fabric-ca`, `organizations/peerOrganizations`, `organizations/ordererOrganizations`, `channel-artifacts` and `system-genesis-block` under `Fabric_NetworkApp`.
+>
+> This permanently deletes the existing ledger. If that network is still running, first run `./scripts/remove_network.sh` from `Fabric_NetworkApp`.
+
+```bash
+sudo rm -rf /var/fabric-data
+```
+
+##### Setup steps
+
+1. Run this script to install all fabric binaries of specific version mentioned in script.
 
 ```bash
 ./loadFabricDependencies.sh
@@ -28,7 +44,7 @@
 cd Fabric_NetworkApp
 ```
 
-3. Now we run this script from `project_home` to start fabric-ca containers needed for crypto-materials. 
+2. Now we run this script from `project_home` to start fabric-ca containers needed for crypto-materials. 
 
 ```bash
 ./scripts/start_fabric-ca.sh
@@ -37,7 +53,7 @@ cd Fabric_NetworkApp
    - Check new fabric ca containers will be up and running.
    - Also check fabric-ca (volume mapped data directory for fabric-ca containers) created under `organizations` directory.
 
-4. Next we run this script from same `project_home` to create `crypto-materials` for peers, orderers and other participating entities.
+3. Next we run this script from same `project_home` to create `crypto-materials` for peers, orderers and other participating entities.
 
 ```bash
 ./scripts/registerEnroll.sh
@@ -45,7 +61,7 @@ cd Fabric_NetworkApp
 
    - Check out `ordererOrganizations` and `peerOrganizations` directories under `organizations` directory containing all crypto-materials related to our `peers` and `orderers`.
 
-5. Next run this script to create `CCP(Common Connection Profile)`, this will be needed by application to connect with network.
+4. Next run this script to create `CCP(Common Connection Profile)`, this will be needed by application to connect with network.
 
 ```bash
 ./organizations/ccp-generate.sh
@@ -53,7 +69,7 @@ cd Fabric_NetworkApp
 
    - Check out `./organizations/peerOrganizations/org1.example.com/` directory having these two `connection-org1.json` and `connection-org1.yaml` files containing all connection details of our Peer nodes.
 
-6. Next we create genesis block of our network.
+5. Next we create genesis block of our network.
 
 ```bash
 ./createFirstGenesisBlock.sh
@@ -61,7 +77,7 @@ cd Fabric_NetworkApp
 
    - Check out `system-genesis-block` directory containing `genesis.block` file.
 
-7. Now finally we start our network to build and run our `peers`, `orderers`, `couchDB` and other network containers.
+6. Now finally we start our network to build and run our `peers`, `orderers`, `couchDB` and other network containers.
 
 ```bash
 ./scripts/start_network.sh
@@ -71,7 +87,7 @@ cd Fabric_NetworkApp
    - Also check out `/var/fabric-data` directory (volume mapped data directory for all our peers, orderers and couchDB containers)
    - **Make sure none of the containers enters the 'Exited' state. Wait for approximately 5-8 seconds, then check the status of the containers.**
 
-8. Now next we create our  network `channel` related files and join peers to this newly created channel.
+7. Now next we create our  network `channel` related files and join peers to this newly created channel.
 
 ```bash
 ./scripts/createChannel.sh
@@ -79,7 +95,7 @@ cd Fabric_NetworkApp
 
    - Check out `channel-artifacts` directory containing 3 files : `anchor` and `channel` related `.tx` files and also `.block` file of channel.
 
-9. Now comes the `chaincode` part i.e. our `smartcontract`, beginning with fabric 2.x version new chaincode methodology i.e. 4 stage lifecycle process is introduced, this involves `1.package`, `2.install`, `3.approve` then finally `4.commit` stages in the chaincode deployment process.
+8. Now comes the `chaincode` part i.e. our `smartcontract`, beginning with fabric 2.x version new chaincode methodology i.e. 4 stage lifecycle process is introduced, this involves `1.package`, `2.install`, `3.approve` then finally `4.commit` stages in the chaincode deployment process.
 
    - Currently two chaincode types are supported based on language types i.e. `Node` and `Go (Golang)`.
    - We need to edit the `deploySmartContract.sh` script file for selecting which chaincode we are going to deploy and use. There are some variables related to `chaincode_language`, `chaincode_path` and `chaincode_name` present in this script, so we just need to comment and uncomment based on these factors.
@@ -94,7 +110,7 @@ cd Fabric_NetworkApp
    - Check the Smartcontract tar file will be created at `packaging` stage.
    - Also check out new `dev-peer containers` built up and running there are known as `chaincode containers` with their specific `smartcontract versions`.
 
-10. (*OPTIONAL STEP*) : For testing chaincode invocation. This will check if chaincode is working via `peer chaincode invoke` command. Also edit the `chaincode_name` variable in this script based on our chaincode type before executing.
+9. (*OPTIONAL STEP*) : For testing chaincode invocation. This will check if chaincode is working via `peer chaincode invoke` command. Also edit the `chaincode_name` variable in this script based on our chaincode type before executing.
 
 ```bash
 ./scripts/invokeContract.sh
@@ -102,7 +118,7 @@ cd Fabric_NetworkApp
 
    - Check if invoked transaction is `committed` or `failed` - if successfully committed then chaincode is fine and ready to handle request by our application.
 
-11. Now we change our directory to this `./organizations/clientOrg/node-sdk-app` directory to run our application.
+10. Now we change our directory to this `./organizations/clientOrg/node-sdk-app` directory to run our application.
    ```bash
    cd organizations/clientOrg/node-sdk-app
    ```
@@ -121,11 +137,6 @@ If server start smoothly without showing any error then -
    - Finally our client app is ready to handle request and invoke chaincode so now test the application.
 
 To access the CouchDB ledger UI on browser go to `http://localhost:5984/_utils/#` 
-
-#### Choosing the state database
-Set `STATE_DATABASE=couchdb` or `leveldb` in `Fabric_NetworkApp/.env` (and the same value in `node-sdk-app/.env`) before running `./scripts/start_network.sh`. A value exported in your shell overrides `.env`.
-   - The choice is fixed when the ledger is created. Switching needs `./scripts/remove_network.sh`, wiping `/var/fabric-data` and the generated dirs, then a fresh bring-up. `start_network.sh` refuses to start with a mismatched value.
-   - On `leveldb` there are no CouchDB containers (and no UI on `:5984`), and the rich-query endpoints (`/products/queryByProductOwner`, `/products/queryByProductName`, `/products/queryByProductOwnerWithPagination`) return `501`.
 
 #### Fabric CA Certificate Renewal - [Document](https://docs.google.com/document/d/1eoL_KFoH2jLIeprtTKx73gT3Le-nTqMd_XN26-QyMYs/edit?usp=sharing)
 
@@ -167,13 +178,22 @@ To view the data on GUI then checkout Compass, download and install - [MongoDB_C
 
 ## Performance
 
-Insert throughput through the REST API for different orderer batch settings (1,000 unique inserts per run, 100 requests in flight, 3 runs per setting, 2 peers on one machine).
+Insert throughput through the REST API for different orderer batch settings on each state database (1,000 unique inserts per run, 100 requests in flight, 3 runs per setting, 2 peers on one machine).
 
-![Insert TPS by batch size and batch timeout](./images/insert_tps.svg)
+### CouchDB
 
-- The original `10 / 2s` setting averaged **86 TPS**. Batch size `50` to `100` reached **about 140 to 150 TPS** once warm.
-- Keep the batch size at or below the number of requests in flight. A larger batch never fills, so every block waits for the timeout (`500 / 2s` dropped to 40 TPS).
-- Use these numbers to compare settings, not as absolute capacity.
+![Insert TPS on CouchDB by batch size and batch timeout](./images/insert_tps_couchdb.svg)
+
+### LevelDB
+
+![Insert TPS on LevelDB by batch size and batch timeout](./images/insert_tps_leveldb.svg)
+
+| Batch size / timeout | CouchDB TPS | LevelDB TPS |
+|---|---:|---:|
+| `10 / 2s` (original) | 117 | 176 |
+| `50 / 2s` (best on both) | 183 | 210 |
+| `500 / 2s` | 41 | 43 |
+
 
 ## Tech Stack
 

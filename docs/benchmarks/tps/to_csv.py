@@ -1,4 +1,4 @@
-"""Flattens results.jsonl (written by run.sh) into runs.csv. Usage: python3 to_csv.py results.jsonl runs.csv"""
+"""Flattens results-<stateDb>.jsonl (written by run.sh) into CSV. Usage: python3 to_csv.py results-couchdb.jsonl runs-couchdb.csv"""
 import csv, json, sys
 
 src, dst = sys.argv[1], sys.argv[2]

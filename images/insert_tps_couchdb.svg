@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<title id="t">Hyperledger Fabric insert TPS on CouchDB by batch size and batch timeout</title>
+<desc id="d">Grouped bars of mean committed insert TPS over 3 runs for 12 batch size and timeout settings, with min to max whiskers. The best average is 50 / 2s at 183.4 TPS.</desc>
+<rect x="0.5" y="0.5" width="759" height="419" rx="8" fill="#161b22" stroke="#30363d"/>
+<text x="56" y="30" font-size="17" font-weight="600" fill="#e6edf3">Insert TPS by batch size and batch timeout (CouchDB)</text>
+<text x="56" y="52" font-size="12" fill="#9da7b3">Mean of 3 runs. Whisker = lowest to highest run.</text>
+<text x="56" y="69" font-size="12" fill="#9da7b3">1,000 unique inserts via the REST API, 100 in flight. Fabric 2.2.15, 2 peers on CouchDB, one host.</text>
+<rect x="56" y="82" width="10" height="10" rx="2" fill="#6fb1d6"/>
+<text x="72" y="91" font-size="12" fill="#9da7b3">Timeout 250ms</text>
+<rect x="186" y="82" width="10" height="10" rx="2" fill="#f0b45a"/>
+<text x="202" y="91" font-size="12" fill="#9da7b3">Timeout 1s</text>
+<rect x="316" y="82" width="10" height="10" rx="2" fill="#8fc382"/>
+<text x="332" y="91" font-size="12" fill="#9da7b3">Timeout 2s</text>
+<line x1="56" x2="744" y1="368.0" y2="368.0" stroke="#30363d"/>
+<text x="48" y="372.0" font-size="12" fill="#9da7b3" text-anchor="end">0</text>
+<line x1="56" x2="744" y1="290.0" y2="290.0" stroke="#262c34"/>
+<text x="48" y="294.0" font-size="12" fill="#9da7b3" text-anchor="end">100</text>
+<line x1="56" x2="744" y1="212.0" y2="212.0" stroke="#262c34"/>
+<text x="48" y="216.0" font-size="12" fill="#9da7b3" text-anchor="end">200</text>
+<line x1="56" x2="744" y1="134.0" y2="134.0" stroke="#262c34"/>
+<text x="48" y="138.0" font-size="12" fill="#9da7b3" text-anchor="end">300</text>
+<text x="56" y="120" font-size="12" fill="#9da7b3">TPS (committed inserts per second)</text>
+<text x="142.0" y="388" font-size="12" fill="#9da7b3" text-anchor="middle">10</text>
+<text x="314.0" y="388" font-size="12" fill="#9da7b3" text-anchor="middle">50</text>
+<text x="486.0" y="388" font-size="12" fill="#9da7b3" text-anchor="middle">100</text>
+<text x="658.0" y="388" font-size="12" fill="#9da7b3" text-anchor="middle">500</text>
+<text x="400.0" y="410" font-size="12" fill="#9da7b3" text-anchor="middle">MaxMessageCount (batch size)</text>
+<rect x="76.9" y="278.1" width="38.5" height="89.9" rx="2" fill="#6fb1d6"/>
+<path d="M96.1 280.7V273.4M86.5 273.4H105.8M86.5 280.7H105.8" stroke="#e6edf3" stroke-width="1.25" fill="none" opacity="0.9"/>
+<text x="96.1" y="268.4" font-size="11" fill="#e6edf3" text-anchor="middle">115</text>
+<rect x="122.7" y="278.5" width="38.5" height="89.5" rx="2" fill="#f0b45a"/>
+<path d="M142.0 284.3V273.6M132.4 273.6H151.6M132.4 284.3H151.6" stroke="#e6edf3" stroke-width="1.25" fill="none" opacity="0.9"/>
+<text x="142.0" y="268.6" font-size="11" fill="#e6edf3" text-anchor="middle">115</text>
+<rect x="168.6" y="277.0" width="38.5" height="91.0" rx="2" fill="#8fc382" stroke="#e6edf3" stroke-width="2"/>
+<path d="M187.9 279.2V275.3M178.2 275.3H197.5M178.2 279.2H197.5" stroke="#e6edf3" stroke-width="1.25" fill="none" opacity="0.9"/>
+<text x="187.9" y="270.3" font-size="11" fill="#e6edf3" text-anchor="middle">117</text>
+<text x="187.9" y="257.3" font-size="11" font-weight="700" fill="#e6edf3" text-anchor="middle">default</text>
+<rect x="248.9" y="230.0" width="38.5" height="138.0" rx="2" fill="#6fb1d6"/>
+<path d="M268.1 234.1V223.9M258.5 223.9H277.8M258.5 234.1H277.8" stroke="#e6edf3" stroke-width="1.25" fill="none" opacity="0.9"/>
+<text x="268.1" y="218.9" font-size="11" fill="#e6edf3" text-anchor="middle">177</text>
+<rect x="294.7" y="225.1" width="38.5" height="142.9" rx="2" fill="#f0b45a"/>
+<path d="M314.0 230.1V218.4M304.4 218.4H323.6M304.4 230.1H323.6" stroke="#e6edf3" stroke-width="1.25" fill="none" opacity="0.9"/>
+<text x="314.0" y="213.4" font-size="11" fill="#e6edf3" text-anchor="middle">183</text>
+<rect x="340.6" y="224.9" width="38.5" height="143.1" rx="2" fill="#8fc382" stroke="#e6edf3" stroke-width="2"/>
+<path d="M359.9 226.9V222.7M350.2 222.7H369.5M350.2 226.9H369.5" stroke="#e6edf3" stroke-width="1.25" fill="none" opacity="0.9"/>
+<text x="359.9" y="217.7" font-size="11" fill="#e6edf3" text-anchor="middle">183</text>
+<text x="359.9" y="204.7" font-size="11" font-weight="700" fill="#e6edf3" text-anchor="middle">best</text>
+<rect x="420.9" y="246.1" width="38.5" height="121.9" rx="2" fill="#6fb1d6"/>
+<path d="M440.1 250.6V243.5M430.5 243.5H449.8M430.5 250.6H449.8" stroke="#e6edf3" stroke-width="1.25" fill="none" opacity="0.9"/>
+<text x="440.1" y="238.5" font-size="11" fill="#e6edf3" text-anchor="middle">156</text>
+<rect x="466.7" y="237.5" width="38.5" height="130.5" rx="2" fill="#f0b45a"/>
+<path d="M486.0 238.2V237.1M476.4 237.1H495.6M476.4 238.2H495.6" stroke="#e6edf3" stroke-width="1.25" fill="none" opacity="0.9"/>
+<text x="486.0" y="232.1" font-size="11" fill="#e6edf3" text-anchor="middle">167</text>
+<rect x="512.6" y="239.0" width="38.5" height="129.0" rx="2" fill="#8fc382"/>
+<path d="M531.9 241.1V237.6M522.2 237.6H541.5M522.2 241.1H541.5" stroke="#e6edf3" stroke-width="1.25" fill="none" opacity="0.9"/>
+<text x="531.9" y="232.6" font-size="11" fill="#e6edf3" text-anchor="middle">165</text>
+<rect x="592.9" y="258.5" width="38.5" height="109.5" rx="2" fill="#6fb1d6"/>
+<path d="M612.1 260.1V257.6M602.5 257.6H621.8M602.5 260.1H621.8" stroke="#e6edf3" stroke-width="1.25" fill="none" opacity="0.9"/>
+<text x="612.1" y="252.6" font-size="11" fill="#e6edf3" text-anchor="middle">140</text>
+<rect x="638.7" y="313.1" width="38.5" height="54.9" rx="2" fill="#f0b45a"/>
+<path d="M658.0 313.3V312.9M648.4 312.9H667.6M648.4 313.3H667.6" stroke="#e6edf3" stroke-width="1.25" fill="none" opacity="0.9"/>
+<text x="658.0" y="307.9" font-size="11" fill="#e6edf3" text-anchor="middle">70</text>
+<rect x="684.6" y="335.7" width="38.5" height="32.3" rx="2" fill="#8fc382"/>
+<path d="M703.9 335.8V335.7M694.2 335.7H713.5M694.2 335.8H713.5" stroke="#e6edf3" stroke-width="1.25" fill="none" opacity="0.9"/>
+<text x="703.9" y="330.7" font-size="11" fill="#e6edf3" text-anchor="middle">41</text>
+</svg>
