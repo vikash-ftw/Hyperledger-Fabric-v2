@@ -61,18 +61,16 @@
 
 > :memo: **Note:** From now on 'fabric-explorer' directory under 'Fabric_NetworkApp' directory will be home for all the below mentioned changes.
 
-1. Make sure the 'COMPOSE_PROJECT_NAME' variable in **.env** file under **./fabric-explorer** must have same value as of 'COMPOSE_PROJECT_NAME' variable in **.env** file under **./Fabric_NetworkApp**.
+1. Explorer joins the same docker network as the fabric network, named **fabric-network**. This name is set in every docker-compose file, so it does not depend on 'COMPOSE_PROJECT_NAME'.
 
-   - So that explorer containers can be created in same docker network in which fabric network is running.
-
-2. The fabric's network full name to be mentioned in **config.json** file under 'network-configs' key attribute.
+2. The explorer's network is defined in **config.json** file under 'network-configs' key attribute, currently it is - "my-network"
 
    - For example -
 
    ```
    {
       "network-configs": {
-         "fabric_net_fbn": {
+         "my-network": {
             "name": "Explorer Test Network",
             "profile": "./connection-profile/explorer-profile.json"
          }
@@ -83,7 +81,7 @@
 
    - Under 'network-configs' -> "name" can be any name you want to give to your explorer dashboard like currently it is - "Explorer Test Network"
 
-3. Now in **./docker-compose.yaml** file -- edit 'networks' just like you mentioned in your fabric's docker-compose network files. **So that explorer containers are created in same network as your fabric network**
+3. If you change the docker network name in fabric's docker-compose files then change it in **./docker-compose.yaml** file also.
 
 4. Now go to the scripts directory in 'Project Home'.
 

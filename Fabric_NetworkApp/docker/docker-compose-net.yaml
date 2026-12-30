@@ -2,24 +2,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-version: "2"
-
-# to persist data to Docker managed volumes
-# commented As direct host path are mapped instead of defined volumes
-volumes:
-  # orderer.example.com:
-  # orderer2.example.com:
-  # peer0.org1.example.com:
-  # peer1.org1.example.com:
-  portainer_data:
-
 networks:
-  fbn:
+  fabric-network:
+    name: fabric-network
 
 # 2 Orderers and 2 Peers(Org1) setup
 services:
   orderer.example.com:
-    container_name: orderer.example.com
+    container_name: orderer
     image: hyperledger/fabric-orderer:$IMAGE_TAG_ORDERER
     environment:
       - FABRIC_LOGGING_SPEC=INFO
@@ -53,10 +43,10 @@ services:
       - 7050:7050
       - 7053:7053
     networks:
-      - fbn
+      - fabric-network
 
   orderer2.example.com:
-    container_name: orderer2.example.com
+    container_name: orderer2
     image: hyperledger/fabric-orderer:$IMAGE_TAG_ORDERER
     environment:
       - FABRIC_LOGGING_SPEC=INFO
@@ -90,15 +80,15 @@ services:
       - 8050:7050
       - 8053:7053
     networks:
-      - fbn
+      - fabric-network
 
   peer0.org1.example.com:
-    container_name: peer0.org1.example.com
+    container_name: peer0
     image: hyperledger/fabric-peer:$IMAGE_TAG_PEER
     environment:
       # Generic peer variables
       - CORE_VM_ENDPOINT=unix:///host/var/run/docker.sock
-      - CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE=${COMPOSE_PROJECT_NAME}_fbn
+      - CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE=fabric-network
       - FABRIC_CFG_PATH=/etc/hyperledger/peercfg
       - FABRIC_LOGGING_SPEC=INFO
       #- FABRIC_LOGGING_SPEC=DEBUG
@@ -130,15 +120,15 @@ services:
     ports:
       - 7051:7051
     networks:
-      - fbn
+      - fabric-network
 
   peer1.org1.example.com:
-    container_name: peer1.org1.example.com
+    container_name: peer1
     image: hyperledger/fabric-peer:$IMAGE_TAG_PEER
     environment:
       # Generic peer variables
       - CORE_VM_ENDPOINT=unix:///host/var/run/docker.sock
-      - CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE=${COMPOSE_PROJECT_NAME}_fbn
+      - CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE=fabric-network
       - FABRIC_CFG_PATH=/etc/hyperledger/peercfg
       - FABRIC_LOGGING_SPEC=INFO
       #- FABRIC_LOGGING_SPEC=DEBUG
@@ -170,17 +160,4 @@ services:
     ports:
       - 8051:8051
     networks:
-      - fbn
-
-  # Portainer service
-  portainer:
-    container_name: portainer
-    image: portainer/portainer-ce:latest
-    command: -H unix:///var/run/docker.sock
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - portainer_data:/data
-    ports:
-      - 9000:9000
-    networks:
-      - fbn
+      - fabric-network

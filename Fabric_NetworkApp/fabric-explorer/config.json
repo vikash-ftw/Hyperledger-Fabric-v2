@@ -1,6 +1,6 @@
 {
   "network-configs": {
-    "fabric_net_fbn": {
+    "my-network": {
       "name": "Explorer Test Network",
       "profile": "./connection-profile/explorer-profile.json"
     }

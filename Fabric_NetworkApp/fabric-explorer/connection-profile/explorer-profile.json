@@ -1,5 +1,5 @@
 {
-  "name": "fabric_net_fbn",
+  "name": "my-network",
   "version": "1.0.0",
   "client": {
     "tlsEnable": true,
