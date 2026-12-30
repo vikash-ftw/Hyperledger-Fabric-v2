@@ -4,7 +4,7 @@
 
 - Check or Download the dependencies from here -> [Check_Dependencies_Doc](https://docs.google.com/document/d/1cF6vgNphqKYm4eFN2bJQcwKCz01P7u8SSJJ9oXDqGSs/edit?usp=sharing)
 
-1. Make sure to remove files if any present under /var/hyperledger/ directory of your system.
+1. Make sure to remove files if any present under /var/fabric-data/ directory of your system.
 
 2. Run _./loadFabricDependencies.sh_ -> to install all fabric binaries of specific version in your cloned project repo.
 
@@ -34,7 +34,7 @@
 7. Run _./scripts/start_network.sh_ from project_home -> to create peers, orderers and couchDB and other containers
 
    - Check out new peers, orderers and couchDB containers up and running
-   - Also check out /var/hyperledger/ folder (volume dir for all the created containers)
+   - Also check out /var/fabric-data/ folder (volume dir for all the created containers)
    - **Make sure none of the container goes in 'exit' state so wait for approx ~1min and then check containers**.
 
 8. Run _./scripts/createChannel.sh_ from project_home -> to create a channel related files and join all peers on this channel

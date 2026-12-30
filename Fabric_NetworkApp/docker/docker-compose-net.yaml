@@ -38,7 +38,7 @@ services:
     volumes:
       - ../organizations/ordererOrganizations/example.com/orderers/orderer.example.com/msp:/var/hyperledger/orderer/msp
       - ../organizations/ordererOrganizations/example.com/orderers/orderer.example.com/tls/:/var/hyperledger/orderer/tls
-      - /var/hyperledger/orderer.example.com:/var/hyperledger/production/orderer
+      - /var/fabric-data/orderer.example.com:/var/hyperledger/production/orderer
     ports:
       - 7050:7050
       - 7053:7053
@@ -75,7 +75,7 @@ services:
     volumes:
       - ../organizations/ordererOrganizations/example.com/orderers/orderer2.example.com/msp:/var/hyperledger/orderer/msp
       - ../organizations/ordererOrganizations/example.com/orderers/orderer2.example.com/tls/:/var/hyperledger/orderer/tls
-      - /var/hyperledger/orderer2.example.com:/var/hyperledger/production/orderer
+      - /var/fabric-data/orderer2.example.com:/var/hyperledger/production/orderer
     ports:
       - 8050:7050
       - 8053:7053
@@ -114,7 +114,7 @@ services:
       - /var/run/:/host/var/run/
       - ../organizations/peerOrganizations/org1.example.com/peers/peer0.org1.example.com/msp:/etc/hyperledger/fabric/msp
       - ../organizations/peerOrganizations/org1.example.com/peers/peer0.org1.example.com/tls:/etc/hyperledger/fabric/tls
-      - /var/hyperledger/peer0.org1.example.com:/var/hyperledger/production
+      - /var/fabric-data/peer0.org1.example.com:/var/hyperledger/production
     working_dir: /root
     command: peer node start
     ports:
@@ -154,7 +154,7 @@ services:
       - /var/run/:/host/var/run/
       - ../organizations/peerOrganizations/org1.example.com/peers/peer1.org1.example.com/msp:/etc/hyperledger/fabric/msp
       - ../organizations/peerOrganizations/org1.example.com/peers/peer1.org1.example.com/tls:/etc/hyperledger/fabric/tls
-      - /var/hyperledger/peer1.org1.example.com:/var/hyperledger/production
+      - /var/fabric-data/peer1.org1.example.com:/var/hyperledger/production
     working_dir: /root
     command: peer node start
     ports:
