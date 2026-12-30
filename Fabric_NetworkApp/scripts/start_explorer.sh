@@ -3,7 +3,7 @@
 # First we need to copy AdminPrivateKey path from peerOrganizations and paste it into Explorer's connectionProfile json file
 
 # defining paths
-json_file_path="${PWD}/fabric-explorer/connection-profile/test-network.json"
+json_file_path="${PWD}/fabric-explorer/connection-profile/explorer-profile.json"
 key_dir_path="${PWD}/organizations/peerOrganizations/org1.example.com/users/Admin@org1.example.com/msp/keystore"
 
 # Check if the JSON file exists

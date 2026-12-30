@@ -1,8 +1,8 @@
 #!/bin/bash
-CHANNEL_NAME=${1:-samplechannel}
-NEW_BATCH_TIMEOUT=${2:-"2s"}
+CHANNEL_NAME=${1:-mychannel}
+NEW_BATCH_SIZE=${2:-10}
 
-echo "--- BATCH TIMEOUT CONFIG SCRIPT ---"
+echo "--- BATCH SIZE CONFIG SCRIPT ---"
 
 ## setOrgEnv logic - by Vikash Batham
 # Adding fabric bin to path
@@ -58,51 +58,51 @@ verifyResult() {
   echo
 }
 
-displayMsg "--- BATCH TIMEOUT -> Fetching config from channel - ${CHANNEL_NAME} ---"
+displayMsg "--- BATCH SIZE -> Fetching config from channel - ${CHANNEL_NAME} ---"
 set -x
-peer channel fetch config ./temp/config_block.pb -o localhost:7050 -c $CHANNEL_NAME --tls --cafile $ORDERER_CA >&./logs/fetch-channel-config_ubt.txt
+peer channel fetch config ./temp/ubs_config_block.pb -o localhost:7050 -c $CHANNEL_NAME --tls --cafile $ORDERER_CA >&./logs/fetch-channel-config_ubs.txt
 res=$?
 set +x
-cat ./logs/fetch-channel-config_ubt.txt
+cat ./logs/fetch-channel-config_ubs.txt
 verifyResult $res "config fetched from channel - ${CHANNEL_NAME}" "Failed in fetching config from channel - ${CHANNEL_NAME}!"
 
 sleep 2
 displayMsg "--- Extracting config into json format for channel - ${CHANNEL_NAME} ---"
 set -x
-configtxlator proto_decode --input ./temp/config_block.pb --type common.Block --output ./temp/config_block.json
-jq '.data.data[0].payload.data.config' ./temp/config_block.json > ./temp/config.json
+configtxlator proto_decode --input ./temp/ubs_config_block.pb --type common.Block --output ./temp/ubs_config_block.json
+jq '.data.data[0].payload.data.config' ./temp/ubs_config_block.json > ./temp/ubs_config.json
 res=$?
 set +x
 verifyResult $res "extracted to json for channel - ${CHANNEL_NAME}" "Failed extraction for channel - ${CHANNEL_NAME}!"
 
 sleep 2
-BATCH_TIMEOUT="channel_group.groups.Orderer.values.BatchTimeout.value.timeout"
+MAXBATCHSIZEPATH=".channel_group.groups.Orderer.values.BatchSize.value.max_message_count"
 
-echo "Current Batch Timeout is $(jq ".$BATCH_TIMEOUT" ./temp/config.json)"
-echo "-- New requested Batch Timeout is ${NEW_BATCH_TIMEOUT} --"
+echo "Current Batch Size is $(jq "$MAXBATCHSIZEPATH" ./temp/ubs_config.json)"
+echo "-- New requested Batch Size is ${NEW_BATCH_SIZE} --"
 
 sleep 2
-jq --arg key "$BATCH_TIMEOUT" --arg val "$NEW_BATCH_TIMEOUT" 'setpath($key | split("."); $val)' ./temp/config.json > ./temp/modified_config.json
+jq "$MAXBATCHSIZEPATH = $NEW_BATCH_SIZE" ./temp/ubs_config.json > ./temp/ubs_modified_config.json
 
 sleep 1
-configtxlator proto_encode --input ./temp/config.json --type common.Config --output ./temp/config.pb
+configtxlator proto_encode --input ./temp/ubs_config.json --type common.Config --output ./temp/ubs_config.pb
 
 sleep 2
-configtxlator proto_encode --input ./temp/modified_config.json --type common.Config --output ./temp/modified_config.pb
+configtxlator proto_encode --input ./temp/ubs_modified_config.json --type common.Config --output ./temp/ubs_modified_config.pb
 
 sleep 2
-configtxlator compute_update --channel_id $CHANNEL_NAME --original ./temp/config.pb --updated ./temp/modified_config.pb --output ./temp/final_update.pb
+configtxlator compute_update --channel_id $CHANNEL_NAME --original ./temp/ubs_config.pb --updated ./temp/ubs_modified_config.pb --output ./temp/ubs_final_update.pb
 
 sleep 2
-configtxlator proto_decode --input ./temp/final_update.pb --type common.ConfigUpdate --output ./temp/final_update.json
+configtxlator proto_decode --input ./temp/ubs_final_update.pb --type common.ConfigUpdate --output ./temp/ubs_final_update.json
 
-echo "{\"payload\":{\"header\":{\"channel_header\":{\"channel_id\":\"$CHANNEL_NAME\", \"type\":2}},\"data\":{\"config_update\":"$(cat ./temp/final_update.json)"}}}" | jq . >  ./temp/header_in_envolope.json
-
-sleep 2
-configtxlator proto_encode --input ./temp/header_in_envolope.json --type common.Envelope --output ./temp/final_update_in_envelope.pb
+echo "{\"payload\":{\"header\":{\"channel_header\":{\"channel_id\":\"$CHANNEL_NAME\", \"type\":2}},\"data\":{\"config_update\":"$(cat ./temp/ubs_final_update.json)"}}}" | jq . >  ./temp/ubs_header_in_envolope.json
 
 sleep 2
-peer channel signconfigtx -f ./temp/final_update_in_envelope.pb
+configtxlator proto_encode --input ./temp/ubs_header_in_envolope.json --type common.Envelope --output ./temp/ubs_final_update_in_envelope.pb
+
+sleep 2
+peer channel signconfigtx -f ./temp/ubs_final_update_in_envelope.pb
 
 CORE_PEER_TLS_ROOTCERT_FILE=${PWD}/organizations/ordererOrganizations/example.com/orderers/orderer.example.com/tls/ca.crt
 CORE_PEER_MSPCONFIGPATH=${PWD}/organizations/ordererOrganizations/example.com/users/Admin@example.com/msp
@@ -113,9 +113,9 @@ sleep 2
 
 displayMsg "-- Final update in process for channel - ${CHANNEL_NAME} --"
 set -x
-peer channel update -f ./temp/final_update_in_envelope.pb -c $CHANNEL_NAME -o localhost:7050 --tls --cafile $ORDERER_CA >&./logs/final-channel-update_ubt.txt
+peer channel update -f ./temp/ubs_final_update_in_envelope.pb -c $CHANNEL_NAME -o localhost:7050 --tls --cafile $ORDERER_CA >&./logs/final-channel-update_ubs.txt
 
 res=$?
 set +x
-cat ./logs/final-channel-update_ubt.txt
-verifyResult $res "BATCH TIMEOUT updated for channel - ${CHANNEL_NAME}" "BATCH TIMEOUT updation failed for channel - ${CHANNEL_NAME} !"
+cat ./logs/final-channel-update_ubs.txt
+verifyResult $res "BATCH SIZE updated for channel - ${CHANNEL_NAME}" "BATCH SIZE updation failed for channel - ${CHANNEL_NAME} !"

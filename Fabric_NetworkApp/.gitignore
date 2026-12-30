@@ -20,10 +20,5 @@ temp/*
 
 # tar files
 *.tar
-*.tar.gz
-
-
-
-
-
-
+*.gz
+*.tgz

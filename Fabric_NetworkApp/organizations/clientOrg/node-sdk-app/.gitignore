@@ -1,0 +1,16 @@
+# node modules
+node_modules/
+
+# identity wallets
+identity/
+
+package-lock.json
+
+# ignore .txt files
+*.txt
+
+# ignore .log files
+*.log
+
+# ignore swagger generated json file
+swagger-output.json

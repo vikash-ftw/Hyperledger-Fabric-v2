@@ -10,13 +10,13 @@
 
    - Check new folders created by running above script - bin, config and fabric-samples dir created.
 
-3. Check ledger state related configs in 'FabricV2_SampleNetworkApp/docker/docker-compose-couch.yaml' file.
+3. Check ledger state related configs in 'Fabric_NetworkApp/docker/docker-compose-couch.yaml' file.
    - You can change CouchDB related configs in each _Peer_ defined for each _couchDB_ container. Just change environment values defined in _Peer_.
    - For more info follow this doc - [doc_link](https://hyperledger-fabric.readthedocs.io/en/release-2.2/couchdb_as_state_database.html)
 
 > :memo: **Note:** We can generate crypto-materials via cryptogen(For testing and development purpose) or Fabric CA(For Production purpose) - We will use Fabric CA in our case.
 
-> :memo: **Note:** From now on 'FabricV2_SampleNetworkApp' will be our project_home.
+> :memo: **Note:** From now on 'Fabric_NetworkApp' will be our project_home.
 
 4. Run _./scripts/start_fabric-ca.sh_ from project_home dir -> to start fabric-ca containers needed for crypto-materials
 
@@ -42,7 +42,7 @@
    - Check out ./channel-artifacts dir containing channel block file.
 
 9. Run _./scripts/deploySmartContract.sh_ from project_home -> to package, install, approve, commit (New Lifecycle 4 step process) for chaincode
-    - Check out ./fabricLedgerContract.tar.gz (packaged chaincode file)
+    - Check out ./smartcontract-node.tar.gz (packaged chaincode file)
     - Also check out new dev-peer docker containers up and running to handle chaincode invocation request
     - **Make sure none of the container goes in 'exit' state so wait for approx ~1min and then check containers.**
 
@@ -50,7 +50,7 @@
 
     - Check if invoked transaction is committed or failed - if committed then chaincode is fine and ready to handle app request
 
-11. Now go to './organizations/clientOrg/app' directory for all the application related work
+11. Now go to './organizations/clientOrg/node-sdk-app' directory for all the application related work
 
     - Run _npm install_ (Node version must be v20.14)
     - Now Run _npm run start_ (start our node server)
@@ -59,9 +59,9 @@
 
 ### **-- Setup Hyperledger Explorer for Dashboard Monitoring --**
 
-> :memo: **Note:** From now on 'fabric-explorer' directory under 'FabricV2_SampleNetworkApp' directory will be home for all the below mentioned changes.
+> :memo: **Note:** From now on 'fabric-explorer' directory under 'Fabric_NetworkApp' directory will be home for all the below mentioned changes.
 
-1. Make sure the 'COMPOSE_PROJECT_NAME' variable in **.env** file under **./fabric-explorer** must have same value as of 'COMPOSE_PROJECT_NAME' variable in **.env** file under **./FabricV2_SampleNetworkApp**.
+1. Make sure the 'COMPOSE_PROJECT_NAME' variable in **.env** file under **./fabric-explorer** must have same value as of 'COMPOSE_PROJECT_NAME' variable in **.env** file under **./Fabric_NetworkApp**.
 
    - So that explorer containers can be created in same docker network in which fabric network is running.
 
@@ -74,7 +74,7 @@
       "network-configs": {
          "fabric_net_fbn": {
             "name": "Explorer Test Network",
-            "profile": "./connection-profile/test-network.json"
+            "profile": "./connection-profile/explorer-profile.json"
          }
       },
       "license": "Apache-2.0"

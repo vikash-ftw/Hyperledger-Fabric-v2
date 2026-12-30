@@ -2,7 +2,7 @@
 # deploy smart contract
 
 # Default values for channelname and version
-CHANNEL_NAME="${1:-samplechannel}"
+CHANNEL_NAME="${1:-mychannel}"
 VERSION="${2:-1}"
 # Set the default value of SKIP_PKG_INSTALL as 0 if no third argument is provided
 SKIP_PKG_INSTALL="${3:-0}"
@@ -20,8 +20,8 @@ VERBOSE="false"
 CC_SRC_LANGUAGE="javascript"
 CC_SRC_LANGUAGE=`echo "$CC_SRC_LANGUAGE" | tr [:upper:] [:lower:]`
 CC_RUNTIME_LANGUAGE=node # chaincode runtime language is node.js
-CC_SRC_PATH="organizations/clientOrg/contract/"
-CHAINCODE_NAME="fabricLedgerContract"
+CC_SRC_PATH="organizations/clientOrg/contract-node/"
+CHAINCODE_NAME="smartcontract-node"
 
 echo
 echo " ____    _____      _      ____    _____ "
