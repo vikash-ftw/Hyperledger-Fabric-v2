@@ -63,7 +63,7 @@ verifyResult() {
   echo
 }
 
-# New v2.5.9 channel creation methods
+# New v2.5 channel creation methods
 createChannelGenesisBlock() {
 	displayMsg "--- Channel - ${CHANNEL_NAME} genesion block creation phase (NEW) ---"
 	# Org1 will create the channel genesis therefore setting global variables for it

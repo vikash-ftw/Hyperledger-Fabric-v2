@@ -12,7 +12,7 @@
 
 3. Check ledger state related configs in 'Fabric_NetworkApp/docker/docker-compose-couch.yaml' file.
    - You can change CouchDB related configs in each _Peer_ defined for each _couchDB_ container. Just change environment values defined in _Peer_.
-   - For more info follow this doc - [doc_link](https://hyperledger-fabric.readthedocs.io/en/release-2.2/couchdb_as_state_database.html)
+   - For more info follow this doc - [doc_link](https://hyperledger-fabric.readthedocs.io/en/release-2.5/couchdb_as_state_database.html)
 
 > :memo: **Note:** We can generate crypto-materials via cryptogen(For testing and development purpose) or Fabric CA(For Production purpose) - We will use Fabric CA in our case.
 
@@ -52,7 +52,7 @@
 
 11. Now go to './organizations/clientOrg/node-sdk-app' directory for all the application related work
 
-    - Run _npm install_ (Node version must be v20.14)
+    - Run _npm install_ (Node version must be v24 or newer)
     - Now Run _npm run start_ (start our node server)
 
 12. Now our client app is ready to handle request and invoke chaincode -> Now test the controllers by hitting request to the server

@@ -5,7 +5,7 @@
   "type": "module",
   "main": "./src/app.js",
   "engines": {
-    "node": ">=20.14"
+    "node": ">=24"
   },
   "scripts": {
     "start": "node -r dotenv/config ./src/app.js"
