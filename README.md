@@ -10,8 +10,11 @@
 
    - Check new folders created by running above script - bin, config and fabric-samples dir created.
 
-3. Check ledger state related configs in 'Fabric_NetworkApp/docker/docker-compose-couch.yaml' file.
-   - You can change CouchDB related configs in each _Peer_ defined for each _couchDB_ container. Just change environment values defined in _Peer_.
+3. Choose the state database by setting _STATE_DATABASE=couchdb_ or _leveldb_ in 'Fabric_NetworkApp/.env' (a value exported in your shell overrides it).
+   - The choice is fixed when the ledger is created. _start_network.sh_ refuses to start an existing ledger with the other database.
+   - To switch, run _./scripts/remove_network.sh_, delete /var/fabric-data and then start the network again. This deletes the ledger.
+   - With _leveldb_ there are no CouchDB containers and the query APIs based on product owner and product name do not work.
+   - CouchDB related configs of each _Peer_ are in 'Fabric_NetworkApp/docker/docker-compose-couch.yaml' file.
    - For more info follow this doc - [doc_link](https://hyperledger-fabric.readthedocs.io/en/release-2.5/couchdb_as_state_database.html)
 
 > :memo: **Note:** We can generate crypto-materials via cryptogen(For testing and development purpose) or Fabric CA(For Production purpose) - We will use Fabric CA in our case.
