@@ -244,12 +244,129 @@ class FabricSmartContract extends Contract {
     return JSON.stringify(await this._collect(iterator));
   }
 
+  // Fetch an asset by Rich-Query with Pagination (only supported in couchDB)
+  async queryProductDataByPagination(ctx, selectorQueryString, pageSize, bookmark) {
+    console.info(
+      "============= START: Performing Query on Product Asset with Pagination Support ============="
+    );
+    const query = { selector: this._buildSelector(selectorQueryString) };
+    const size = Number(pageSize);
+    if (!Number.isInteger(size) || size < 1 || size > MAX_RESULTS) {
+      throw new Error(`pageSize parameter is not a valid number (1-${MAX_RESULTS})!`);
+    }
+    if (typeof bookmark !== "string") {
+      throw new Error("bookmark parameter is not a valid string!");
+    }
+    console.info(`**-- Query: ${JSON.stringify(query)}, PageSize: ${size}, Bookmark: ${bookmark} --**`);
+
+    const paginationQueryResponse = await this._richQuery(() =>
+      ctx.stub.getQueryResultWithPagination(JSON.stringify(query), size, bookmark)
+    );
+    const fetchedRecords = await this._collect(paginationQueryResponse.iterator, size);
+    return JSON.stringify({ fetchedRecords, metadata: paginationQueryResponse.metadata });
+  }
+
   // Fetch the history for key
   async getHistoryForKey(ctx, key) {
     console.info("============= START: getHistoryForKey =============");
     console.info(`-- Key : ${key} --`);
     const iterator = await ctx.stub.getHistoryForKey(key);
     return JSON.stringify(await this._collectHistory(iterator));
+  }
+
+  // Composite Key based data
+  async addProductDataWithCompositeKey(ctx, productNumber, productManufacturer, productName, productOwnerName) {
+    console.info("============= START : addProductDataWithCompositeKey =============");
+    this._requireWriter(ctx);
+
+    // create composite key
+    const compositeKey = ctx.stub.createCompositeKey("ProductOwnership", [productNumber, productOwnerName]);
+    console.info(`-- CompositeKey : ${compositeKey} --`);
+
+    if (await this.assetExists(ctx, compositeKey)) {
+      throw new Error(`The product with id - ${productNumber} and owner - ${productOwnerName} already exist!`);
+    }
+
+    const timestamp = ctx.stub.getDateTimestamp();
+    const product = {
+      productNumber,
+      productManufacturer,
+      productName,
+      productOwnerName,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+
+    // JSON obj stringify
+    const assetJSON = JSON.stringify(product);
+    console.info(`--- asset : ${assetJSON} ---`);
+    // create Buffer
+    const assetBuffer = Buffer.from(assetJSON);
+    // add event
+    ctx.stub.setEvent("addProductDataCompositeKeyEvent", assetBuffer);
+    // perform txn
+    await ctx.stub.putState(compositeKey, assetBuffer);
+    console.info("-- Performed Context Txn --");
+    return assetJSON;
+  }
+
+  // Partial Composite Key based State Data Query
+  async getProductDataByPartialCompositeKey(ctx, objectType, attributes) {
+    console.info(
+      "============= START: Performing Query on Product Asset with Composite Key ============="
+    );
+
+    // attributes arrive as a JSON array string from the app; a plain string is treated as a single attribute
+    let attributeList;
+    try {
+      attributeList = JSON.parse(attributes);
+    } catch (error) {
+      attributeList = attributes;
+    }
+    if (typeof attributeList === "string") {
+      attributeList = [attributeList];
+    }
+    if (!Array.isArray(attributeList) || !attributeList.every((a) => typeof a === "string")) {
+      throw new Error("attributes parameter is not a valid string array!");
+    }
+    console.info(`Partial Composite Key - ObjectType: ${objectType}, Attributes: ${attributeList}`);
+
+    const iterator = await ctx.stub.getStateByPartialCompositeKey(objectType, attributeList);
+    return JSON.stringify(await this._collect(iterator));
+  }
+
+  // Get the data b/w startKey and endKey
+  async getProductDataByRange(ctx, startKey, endKey) {
+    console.info(
+      "============= START: Performing Query on Product Asset by Range ============="
+    );
+    console.log(`-- startKey: ${startKey}, endKey: ${endKey} --`);
+
+    const iterator = await ctx.stub.getStateByRange(startKey, endKey);
+    return JSON.stringify(await this._collect(iterator));
+  }
+
+  // Get the data b/w startKey and endKey, one page at a time (read-only transactions only)
+  async getProductDataByRangeWithPagination(ctx, startKey, endKey, pageSize, bookmark) {
+    console.info(
+      "============= START: Performing Query on Product Asset by Range with Pagination Support ============="
+    );
+    const size = Number(pageSize);
+    if (!Number.isInteger(size) || size < 1 || size > MAX_RESULTS) {
+      throw new Error(`pageSize parameter is not a valid number (1-${MAX_RESULTS})!`);
+    }
+    if (typeof bookmark !== "string") {
+      throw new Error("bookmark parameter is not a valid string!");
+    }
+    console.info(`-- startKey: ${startKey}, endKey: ${endKey}, PageSize: ${size}, Bookmark: ${bookmark} --`);
+
+    const { iterator, metadata } = await ctx.stub.getStateByRangeWithPagination(startKey, endKey, size, bookmark);
+    const fetchedRecords = await this._collect(iterator, size);
+    // CouchDB returns endKey as the bookmark of the last page, LevelDB returns ""
+    if (endKey !== "" && metadata.bookmark === endKey) {
+      metadata.bookmark = "";
+    }
+    return JSON.stringify({ fetchedRecords, metadata });
   }
 }
 
