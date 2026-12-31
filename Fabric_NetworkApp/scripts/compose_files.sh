@@ -32,7 +32,7 @@ elif [ -d "${LEDGER_DATA_DIR}/peer0.org1.example.com/ledgersData" ]; then
     LEDGER_STATE_DB="leveldb"
 fi
 
-# stop/remove pass --use-ledger-db so they act on the DB the ledger was created with
+# stop/restart/remove pass --use-ledger-db so they act on the DB the ledger was created with
 if [ "${1:-}" == "--use-ledger-db" ] && [ -n "${LEDGER_STATE_DB}" ]; then
     STATE_DATABASE="${LEDGER_STATE_DB}"
 fi

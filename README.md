@@ -60,6 +60,10 @@
 
 12. Now our client app is ready to handle request and invoke chaincode -> Now test the controllers by hitting request to the server
 
+### **-- Fabric CA Certificate Renewal --** [Document](https://docs.google.com/document/d/1eoL_KFoH2jLIeprtTKx73gT3Le-nTqMd_XN26-QyMYs/edit?usp=sharing)
+
+> :memo: **Note:** Skip step 2 (_RE_ENROLL_USER_ID_) of the document for v2.5, as _renew_certs.sh_ also renews the app user's cert. Just restart the app.
+
 ### **-- Setup Hyperledger Explorer for Dashboard Monitoring --**
 
 > :memo: **Note:** From now on 'fabric-explorer' directory under 'Fabric_NetworkApp' directory will be home for all the below mentioned changes.
