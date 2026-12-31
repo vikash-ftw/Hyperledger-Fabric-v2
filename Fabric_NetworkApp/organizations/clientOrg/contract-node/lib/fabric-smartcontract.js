@@ -9,6 +9,11 @@
 // Fabric smart contract handler class
 const { Contract } = require("fabric-contract-api");
 
+const WRITER_MSPS = ["Org1MSP"];
+const QUERYABLE_FIELDS = ["productOwnerName", "productName"];
+// Caps every non-paginated iterator so one query can't exhaust chaincode memory
+const MAX_RESULTS = 100;
+
 /**
  *
  * Define FabricLedger smart contract by extending Fabric Contract class
@@ -22,7 +27,106 @@ class FabricSmartContract extends Contract {
   // Check if asset exist with given ID - return true(boolean) if exists
   async assetExists(ctx, id) {
     const assetJson = await ctx.stub.getState(id);
-    return assetJson && assetJson.length > 0;
+    return !!assetJson && assetJson.length > 0;
+  }
+
+  _requireWriter(ctx) {
+    const mspId = ctx.clientIdentity.getMSPID();
+    if (!WRITER_MSPS.includes(mspId)) {
+      throw new Error(`Caller MSP ${mspId} is not authorized for this operation`);
+    }
+  }
+
+  async _richQuery(run) {
+    try {
+      return await run();
+    } catch (err) {
+      if (/not supported for leveldb/i.test(err.message)) {
+        throw new Error("Rich queries require CouchDB state database (STATE_DATABASE=couchdb)");
+      }
+      throw err;
+    }
+  }
+
+  // Only exact-match string selectors on whitelisted fields; blocks CouchDB operators like {"$gt": ""}
+  _buildSelector(selectorQueryString) {
+    let selector;
+    try {
+      selector = JSON.parse(selectorQueryString);
+    } catch (error) {
+      throw new Error("Invalid selector: not valid JSON");
+    }
+    if (typeof selector !== "object" || selector === null || Array.isArray(selector)) {
+      throw new Error("Invalid selector: must be a JSON object");
+    }
+    const entries = Object.entries(selector);
+    if (
+      entries.length === 0 ||
+      !entries.every(
+        ([field, value]) =>
+          QUERYABLE_FIELDS.includes(field) && typeof value === "string" && value.trim() !== ""
+      )
+    ) {
+      throw new Error(`Invalid selector: allowed fields are ${QUERYABLE_FIELDS.join(", ")} with string values`);
+    }
+    return selector;
+  }
+
+  async _collect(iterator, limit = MAX_RESULTS) {
+    const results = [];
+    try {
+      while (true) {
+        const res = await iterator.next();
+        if (res.value && res.value.value.toString()) {
+          if (results.length >= limit) {
+            throw new Error(`Result set exceeds ${limit} records; use the paginated query or narrow the query`);
+          }
+          const Key = res.value.key;
+          let Record;
+          try {
+            Record = JSON.parse(res.value.value.toString("utf8"));
+          } catch (error) {
+            Record = res.value.value.toString("utf8");
+          }
+          results.push({ Key, Record });
+        }
+        if (res.done) {
+          return results;
+        }
+      }
+    } finally {
+      await iterator.close();
+    }
+  }
+
+  async _collectHistory(iterator, limit = MAX_RESULTS) {
+    const results = [];
+    try {
+      while (true) {
+        const res = await iterator.next();
+        if (res.value) {
+          if (results.length >= limit) {
+            throw new Error(`History exceeds ${limit} records`);
+          }
+          const { txId, timestamp, isDelete, value } = res.value;
+          let Record = null;
+          if (!isDelete) {
+            try {
+              Record = JSON.parse(value.toString("utf8"));
+            } catch (error) {
+              Record = value.toString("utf8");
+            }
+          }
+          const millis = Number(timestamp.seconds) * 1000 + Math.floor(timestamp.nanos / 1e6);
+          results.push({ txId, timestamp: new Date(millis).toISOString(), isDelete, Record });
+        }
+        if (res.done) {
+          return results;
+        }
+      }
+    } finally {
+      await iterator.close();
+    }
   }
 
   /**
@@ -44,12 +148,13 @@ class FabricSmartContract extends Contract {
     productOwnerName
   ) {
     console.info("============= START : addProductData =============");
+    this._requireWriter(ctx);
     // check if asset already exist
     const exists = await this.assetExists(ctx, productNumber);
     if (exists) {
       throw new Error(`The product with id - ${productNumber} already exist!`);
     }
-    const timestamp = new Date().toISOString();
+    const timestamp = ctx.stub.getDateTimestamp();
     const product = {
       productNumber,
       productManufacturer,
@@ -62,9 +167,10 @@ class FabricSmartContract extends Contract {
     // JSON obj stringify
     const assetJSON = JSON.stringify(product);
     console.info(`--- asset : ${assetJSON} ---`);
-
     // create Buffer
     const assetBuffer = Buffer.from(assetJSON);
+    // add event
+    ctx.stub.setEvent("addProductEvent", assetBuffer);
     // perform txn
     await ctx.stub.putState(productNumber, assetBuffer);
     console.info("-- Performed Context Txn --");
@@ -88,6 +194,7 @@ class FabricSmartContract extends Contract {
   // Asset Transfer Scenario (Update Asset)
   async updateProductOwner(ctx, productNumber, oldOwnerName, newOwnerName) {
     console.info("============= START: update Product's Owner =============");
+    this._requireWriter(ctx);
     // calling getProductData to fetch the asset
     const assetString = await this.getProductData(ctx, productNumber);
     const assetJSON = JSON.parse(assetString);
@@ -96,23 +203,33 @@ class FabricSmartContract extends Contract {
         `Product's current owner name is not matching with given owner name - ${oldOwnerName}`
       );
     }
-    const timestamp = new Date().toISOString();
+    const timestamp = ctx.stub.getDateTimestamp();
     assetJSON.productOwnerName = newOwnerName;
     assetJSON.updatedAt = timestamp;
+    const updatedJSON = JSON.stringify(assetJSON);
     // create Buffer
-    const assetBuffer = Buffer.from(JSON.stringify(assetJSON));
-    return ctx.stub.putState(productNumber, assetBuffer);
+    const assetBuffer = Buffer.from(updatedJSON);
+    // add event
+    ctx.stub.setEvent("updateProductEvent", assetBuffer);
+    await ctx.stub.putState(productNumber, assetBuffer);
+    console.info("-- Performed Context Txn for update --");
+    return updatedJSON;
   }
 
   // Delete an asset
   async deleteProduct(ctx, productNumber) {
     console.info("============= START: Delete Product Asset =============");
+    this._requireWriter(ctx);
     // check if asset exist or not
     const exists = await this.assetExists(ctx, productNumber);
     if (!exists) {
       throw new Error(`The product with id - ${productNumber} does not exist!`);
     }
-    return ctx.stub.deleteState(productNumber);
+    // add event
+    ctx.stub.setEvent("deleteProductEvent", Buffer.from(productNumber));
+    await ctx.stub.deleteState(productNumber);
+    console.info("-- Performed Context Txn for delete --");
+    return productNumber;
   }
 
   // Fetch an asset by Rich-Query (only supported in couchDB)
@@ -120,75 +237,19 @@ class FabricSmartContract extends Contract {
     console.info(
       "============= START: Performing Query on Product Asset ============="
     );
+    const query = { selector: this._buildSelector(selectorQueryString) };
+    console.info(`**-- Query: ${JSON.stringify(query)} --**`);
 
-    // Parse the selectorQueryString to JSON object
-    const selectorQuery = JSON.parse(selectorQueryString);
-
-    // Here selectorQuery Must be a JSON Object for ex:- {queryField : FieldValue}
-    if (typeof selectorQuery != "object" || Array.isArray(selectorQuery)) {
-      throw new Error("selectorQuery parameter is not a valid JSON!");
-    }
-    const query = {
-      selector: selectorQuery,
-    };
-    console.info(`**-- Query: ${query} --**`);
-
-    // getQueryResult() returns 'StateQueryIterator' object
-    const iterator = await ctx.stub.getQueryResult(JSON.stringify(query));
-    const allResults = [];
-    while (true) {
-      const res = await iterator.next();
-
-      if (res.value && res.value.value.toString()) {
-        console.info(res.value.value.toString("utf8"));
-
-        const Key = res.value.key;
-        let Record;
-        try {
-          Record = JSON.parse(res.value.value.toString("utf8"));
-        } catch (error) {
-          console.error(`-- Error - ${error} --`);
-          Record = res.value.value.toString("utf8");
-        }
-        allResults.push({ Key, Record });
-      }
-      if (res.done) {
-        console.info("-- End of QueryResult data --");
-        await iterator.close();
-        return JSON.stringify(allResults);
-      }
-    }
+    const iterator = await this._richQuery(() => ctx.stub.getQueryResult(JSON.stringify(query)));
+    return JSON.stringify(await this._collect(iterator));
   }
 
   // Fetch the history for key
   async getHistoryForKey(ctx, key) {
     console.info("============= START: getHistoryForKey =============");
     console.info(`-- Key : ${key} --`);
-    // call getHistoryForKey API method - returns iterator
     const iterator = await ctx.stub.getHistoryForKey(key);
-    const allResults = [];
-    while (true) {
-      const res = await iterator.next();
-
-      if (res.value && res.value.value.toString()) {
-        console.info(res.value.value.toString("utf8"));
-
-        const Key = res.value.key;
-        let Record;
-        try {
-          Record = JSON.parse(res.value.value.toString("utf8"));
-        } catch (error) {
-          console.error(`-- Error - ${error} --`);
-          Record = res.value.value.toString("utf8");
-        }
-        allResults.push({ Key, Record });
-      }
-      if (res.done) {
-        console.info("-- End of QueryResult data --");
-        await iterator.close();
-        return JSON.stringify(allResults);
-      }
-    }
+    return JSON.stringify(await this._collectHistory(iterator));
   }
 }
 
