@@ -45,7 +45,8 @@
    - Check out ./channel-artifacts dir containing channel block file.
 
 9. Run _./scripts/deploySmartContract.sh_ from project_home -> to package, install, approve, commit (New Lifecycle 4 step process) for chaincode
-    - Check out ./smartcontract-node.tar.gz (packaged chaincode file)
+    - Two chaincodes with the same functions are available, Node (default) and Go. To use the Go one, set _CHAINCODE_LANGUAGE=go_ in 'Fabric_NetworkApp/.env' (a value exported in your shell overrides it) and _CHAINCODE_NAME=smartcontract-go_ in the app's '.env'. Packaging it needs Go 1.21 or newer on your machine.
+    - Check out ./smartcontract-node.tar.gz or ./smartcontract-go.tar.gz (packaged chaincode file)
     - Also check out new dev-peer docker containers up and running to handle chaincode invocation request
     - **Make sure none of the container goes in 'exit' state so wait for approx ~1min and then check containers.**
 

@@ -2,12 +2,11 @@
 # invoke smart contract
 
 CHANNEL_NAME="${1:-mychannel}"
-CC_SRC_LANGUAGE=javascript
 VERSION=1
 DELAY=3
 MAX_RETRY=5
 VERBOSE=true
-CHAINCODE_NAME="smartcontract-node"
+source "${PWD}/scripts/chaincode_env.sh"
 
 # Adding fabric bin to path
 export PATH=${PWD}/../bin:$PATH

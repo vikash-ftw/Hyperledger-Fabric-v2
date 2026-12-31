@@ -17,11 +17,7 @@ fi
 MAX_RETRY="3"
 VERBOSE="false"
 
-CC_SRC_LANGUAGE="javascript"
-CC_SRC_LANGUAGE=`echo "$CC_SRC_LANGUAGE" | tr [:upper:] [:lower:]`
-CC_RUNTIME_LANGUAGE=node # chaincode runtime language is node.js
-CC_SRC_PATH="organizations/clientOrg/contract-node/"
-CHAINCODE_NAME="smartcontract-node"
+source "${PWD}/scripts/chaincode_env.sh"
 
 echo
 echo " ____    _____      _      ____    _____ "
