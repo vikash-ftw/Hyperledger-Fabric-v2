@@ -63,6 +63,9 @@
 
 12. Now our client app is ready to handle request and invoke chaincode -> Now test the controllers by hitting request to the server
 
+    - All endpoints with example requests are listed at http://localhost:8000/api-docs (Swagger UI). Set _ENABLE_API_DOCS=false_ in the app's '.env' to turn it off.
+    - With _leveldb_, set _STATE_DATABASE=leveldb_ in the app's '.env' also. The queries by owner and product name then return 501.
+
 ### **-- Fabric CA Certificate Renewal --** [Document](https://docs.google.com/document/d/1eoL_KFoH2jLIeprtTKx73gT3Le-nTqMd_XN26-QyMYs/edit?usp=sharing)
 
 > :memo: **Note:** Skip step 2 (_RE_ENROLL_USER_ID_) of the document for v2.5, as the app renews its own user's cert.

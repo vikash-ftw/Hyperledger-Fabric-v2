@@ -3,6 +3,8 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import fs from "fs";
+import swaggerUi from "swagger-ui-express";
 import {
   initiateGRPC_Connection,
   close_GRPC_Connection,
@@ -26,6 +28,14 @@ app.use(
 app.use(express.json({ limit: "100kb" }));
 
 app.use("/products", productRouter);
+
+// Mount the Swagger UI only when explicitly enabled; it publishes the whole API surface
+const docsEnabled = process.env.ENABLE_API_DOCS === "true";
+if (docsEnabled) {
+  const swaggerFile = new URL("./swagger-output.json", import.meta.url);
+  const swaggerDocument = JSON.parse(fs.readFileSync(swaggerFile, "utf8"));
+  app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+}
 
 app.use((req, res) => {
   res.status(404).json({ statusCode: 404, success: false, message: "Route not found" });
@@ -80,6 +90,7 @@ const startServer = async () => {
     console.log("** gRPC Gateway instance created successfully **");
     server = app.listen(port, host, () => {
       console.log(`Server is listening at ${host}:${port}`);
+      if (docsEnabled) console.log("Swagger docs available at '/api-docs'");
     });
     server.on("error", (error) => {
       console.error(`Server Error: ${error.message}`);

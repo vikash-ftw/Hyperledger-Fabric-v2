@@ -62,6 +62,9 @@ const toApiError = (error) => {
   if (CLIENT_ERROR_MARKERS.some((marker) => message.includes(marker))) {
     return new ApiError(400, message);
   }
+  if (message.includes("require CouchDB")) {
+    return new ApiError(501, message);
+  }
   const ref = randomUUID();
   console.error(`!! [ref ${ref}] Transaction failure:`, error);
   return new ApiError(500, `Internal error (ref ${ref})`);
