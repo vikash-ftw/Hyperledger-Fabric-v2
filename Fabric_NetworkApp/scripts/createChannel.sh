@@ -28,6 +28,9 @@ export ORDERER_CA=${PWD}/organizations/ordererOrganizations/example.com/orderers
 # orderer2
 export ORDERER2_CA=${PWD}/organizations/ordererOrganizations/example.com/orderers/orderer2.example.com/msp/tlscacerts/tlsca.example.com-cert.pem
 
+# orderer3
+export ORDERER3_CA=${PWD}/organizations/ordererOrganizations/example.com/orderers/orderer3.example.com/msp/tlscacerts/tlsca.example.com-cert.pem
+
 # Define an array of organization names
 # ORG_NAMES=("Org1" "Org2" "Org3")
 ORG_NAMES=("Org1")
@@ -89,6 +92,10 @@ createNewChannel() {
 	export ORDERER2_ADMIN_TLS_SIGN_CERT=${PWD}/organizations/ordererOrganizations/example.com/orderers/orderer2.example.com/tls/server.crt
 	export ORDERER2_ADMIN_TLS_PRIVATE_KEY=${PWD}/organizations/ordererOrganizations/example.com/orderers/orderer2.example.com/tls/server.key
 
+	# orderer3
+	export ORDERER3_ADMIN_TLS_SIGN_CERT=${PWD}/organizations/ordererOrganizations/example.com/orderers/orderer3.example.com/tls/server.crt
+	export ORDERER3_ADMIN_TLS_PRIVATE_KEY=${PWD}/organizations/ordererOrganizations/example.com/orderers/orderer3.example.com/tls/server.key
+
 	# orderers join channel - (*IMP - use ORDERER_ADMIN_LISTENADDRESS port value in -o)
 	set -x
 	osnadmin channel join --channelID ${CHANNEL_NAME} --config-block ./channel-artifacts/${CHANNEL_NAME}.block -o localhost:7053 --ca-file "$ORDERER_CA" --client-cert "$ORDERER_ADMIN_TLS_SIGN_CERT" --client-key "$ORDERER_ADMIN_TLS_PRIVATE_KEY"
@@ -101,6 +108,12 @@ createNewChannel() {
 	res=$?
 	set +x
 	verifyResult $res "Channel - ${CHANNEL_NAME} created and orderer2 joined the channel" "orderer2 Failed to join channel - ${CHANNEL_NAME}"
+
+	set -x
+	osnadmin channel join --channelID ${CHANNEL_NAME} --config-block ./channel-artifacts/${CHANNEL_NAME}.block -o localhost:9053 --ca-file "$ORDERER3_CA" --client-cert "$ORDERER3_ADMIN_TLS_SIGN_CERT" --client-key "$ORDERER3_ADMIN_TLS_PRIVATE_KEY"
+	res=$?
+	set +x
+	verifyResult $res "Channel - ${CHANNEL_NAME} created and orderer3 joined the channel" "orderer3 Failed to join channel - ${CHANNEL_NAME}"
 }
 
 # Org and its peer join channel
