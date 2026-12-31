@@ -14,6 +14,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const networkAppPath = path.resolve(__dirname, "../../../../..");
 const identityPath = path.resolve(__dirname, "../../identity");
 
+const userId = process.env.ORG_USER_ID || "fabricUser";
 const caClientBin =
   process.env.FABRIC_CA_CLIENT_BIN || path.resolve(networkAppPath, "../bin/fabric-ca-client");
 const caEndpoint = process.env.CA_ENDPOINT || "localhost:7054";
@@ -120,4 +121,4 @@ const ensureUserIdentity = async (userId) => {
   console.log(`Certificate of user '${userId}' is renewed`);
 };
 
-export { ensureUserIdentity, userMspPath };
+export { ensureUserIdentity, userMspPath, userId };

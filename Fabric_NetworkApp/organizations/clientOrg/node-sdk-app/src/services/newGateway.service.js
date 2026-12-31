@@ -6,7 +6,7 @@ import crypto from "crypto";
 import * as fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
-import { userMspPath } from "./userIdentity.service.js";
+import { userId, userMspPath } from "./userIdentity.service.js";
 
 // Convert the current module's URL to a file path
 const __filename = fileURLToPath(import.meta.url);
@@ -27,7 +27,7 @@ const cryptoPath = envOrDefault(
   path.resolve(__dirname, "../../../../peerOrganizations/org1.example.com")
 );
 
-const userMsp = userMspPath(process.env.ORG_USER_ID);
+const userMsp = userMspPath(userId);
 const keyDirectoryPath = path.join(userMsp, "keystore");
 const certDirectoryPath = path.join(userMsp, "signcerts");
 
@@ -104,7 +104,7 @@ const gRPC_SingletonConnection = (function () {
       };
 
       const gateway = connect(connectOptions);
-      console.log("gRPC gateway is created with peer0 - ", gateway);
+      console.log(`gRPC gateway is created with ${peerEndpoint}`);
       return gateway;
     } catch (error) {
       throw new Error(`Failed to create gRPC gateway: ${error.message}`);
@@ -114,7 +114,11 @@ const gRPC_SingletonConnection = (function () {
   return {
     getConnection: async function () {
       if (!instance) {
-        instance = createConnection();
+        // drop a failed attempt so the next request retries instead of reusing the rejected promise
+        instance = createConnection().catch((error) => {
+          instance = null;
+          throw error;
+        });
       }
 
       return instance;
@@ -129,7 +133,9 @@ const gRPC_SingletonConnection = (function () {
         if (gatewayInstance) {
           console.log("Closing Gateway Instance ...");
           gatewayInstance.close();
+          client?.close();
           instance = null;
+          client = null;
           console.log("Gateway Connection Closed!");
         } else {
           console.log("Invalid Gateway Instance!!");
