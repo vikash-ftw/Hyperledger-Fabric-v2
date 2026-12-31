@@ -24,4 +24,6 @@ const close_GRPC_Connection = async () => {
   }
 };
 
-export { initiateGRPC_Connection, close_GRPC_Connection };
+const reload_GRPC_Identity = () => gRPC_SingletonConnection.reloadIdentity();
+
+export { initiateGRPC_Connection, close_GRPC_Connection, reload_GRPC_Identity };

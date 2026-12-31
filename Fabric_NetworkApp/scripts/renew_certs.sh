@@ -107,7 +107,6 @@ verifyResult $? "Network restarted with the new certs" "Failed to restart the ne
 
 echo
 echo "========= Renewed the certs for peers and orderers =========== "
-echo "Restart the client app also, so that it loads the new user cert"
 
 echo
 echo " _____   _   _   ____   "

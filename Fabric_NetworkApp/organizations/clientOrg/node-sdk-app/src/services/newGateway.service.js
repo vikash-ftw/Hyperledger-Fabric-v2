@@ -6,6 +6,7 @@ import crypto from "crypto";
 import * as fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
+import { userMspPath } from "./userIdentity.service.js";
 
 // Convert the current module's URL to a file path
 const __filename = fileURLToPath(import.meta.url);
@@ -18,7 +19,7 @@ function envOrDefault(key, defaultValue) {
   return process.env[key] || defaultValue;
 }
 
-const mspId = envOrDefault("MSP_ID", "Org1MSP");
+const mspId = envOrDefault("ORG_MSP", "Org1MSP");
 
 // Path to crypto materials
 const cryptoPath = envOrDefault(
@@ -26,17 +27,9 @@ const cryptoPath = envOrDefault(
   path.resolve(__dirname, "../../../../peerOrganizations/org1.example.com")
 );
 
-// Path to user private key dir
-const keyDirectoryPath = envOrDefault(
-  "KEY_DIRECTORY_PATH",
-  path.resolve(cryptoPath, "users/User1@org1.example.com/msp/keystore")
-);
-
-// Path to user certificate directory
-const certDirectoryPath = envOrDefault(
-  "CERT_DIRECTORY_PATH",
-  path.resolve(cryptoPath, "users/User1@org1.example.com/msp/signcerts")
-);
+const userMsp = userMspPath(process.env.ORG_USER_ID);
+const keyDirectoryPath = path.join(userMsp, "keystore");
+const certDirectoryPath = path.join(userMsp, "signcerts");
 
 // using peer0 with gateway
 
@@ -55,6 +48,8 @@ const peerHostAlias = envOrDefault("PEER_HOST_ALIAS", "peer0.org1.example.com");
 const gRPC_SingletonConnection = (function () {
   // gateway instance
   let instance = null;
+  // shared by all gateway instances, so requests in progress survive a certificate renewal
+  let client = null;
 
   async function newGrpcConnection() {
     const tlsRootCert = await fs.readFile(tlsCertPath);
@@ -88,7 +83,7 @@ const gRPC_SingletonConnection = (function () {
 
   async function createConnection() {
     try {
-      const client = await newGrpcConnection();
+      client ??= await newGrpcConnection();
       const connectOptions = {
         client,
         identity: await newIdentity(),
@@ -123,6 +118,10 @@ const gRPC_SingletonConnection = (function () {
       }
 
       return instance;
+    },
+    // The old gateway stays in place if the new one cannot be created
+    reloadIdentity: async function () {
+      instance = await createConnection();
     },
     closeConnection: async function () {
       try {

@@ -57,12 +57,14 @@
 
     - Run _npm install_ (Node version must be v24 or newer)
     - Now Run _npm run start_ (start our node server)
+    - On first start the app registers and enrolls its own user (_ORG_USER_ID_ in the app's '.env') with the CA and keeps the key and certificate in its 'identity' folder. It renews the certificate by itself when 30 days or fewer remain.
+    - The app uses the _fabric-ca-client_ program for this, from the 'bin' folder created in step 2. To run the app on another machine, install the same version there and set _FABRIC_CA_CLIENT_BIN_, _CA_ENDPOINT_, _CA_CERT_PATH_, _CRYPTO_PATH_ and _PEER_ENDPOINT_ in the app's '.env'.
 
 12. Now our client app is ready to handle request and invoke chaincode -> Now test the controllers by hitting request to the server
 
 ### **-- Fabric CA Certificate Renewal --** [Document](https://docs.google.com/document/d/1eoL_KFoH2jLIeprtTKx73gT3Le-nTqMd_XN26-QyMYs/edit?usp=sharing)
 
-> :memo: **Note:** Skip step 2 (_RE_ENROLL_USER_ID_) of the document for v2.5, as _renew_certs.sh_ also renews the app user's cert. Just restart the app.
+> :memo: **Note:** Skip step 2 (_RE_ENROLL_USER_ID_) of the document for v2.5, as the app renews its own user's cert.
 
 ### **-- Setup Hyperledger Explorer for Dashboard Monitoring --**
 
