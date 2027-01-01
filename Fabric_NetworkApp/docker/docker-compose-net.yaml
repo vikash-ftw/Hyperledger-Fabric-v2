@@ -124,8 +124,6 @@ services:
     image: hyperledger/fabric-peer:$IMAGE_TAG_PEER
     environment:
       # Generic peer variables
-      - CORE_VM_ENDPOINT=unix:///host/var/run/docker.sock
-      - CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE=fabric-network
       - FABRIC_CFG_PATH=/etc/hyperledger/peercfg
       - FABRIC_LOGGING_SPEC=INFO
       #- FABRIC_LOGGING_SPEC=DEBUG
@@ -136,6 +134,8 @@ services:
       - CORE_PEER_TLS_ROOTCERT_FILE=/etc/hyperledger/fabric/tls/ca.crt
       # Peer specific variabes
       - CORE_PEER_ID=peer0.org1.example.com
+      # fills in {{.peername}} in the address of the chaincode package
+      - 'CHAINCODE_AS_A_SERVICE_BUILDER_CONFIG={"peername":"peer0"}'
       - CORE_LEDGER_STATE_STATEDATABASE=goleveldb
       - CORE_PEER_ADDRESS=peer0.org1.example.com:7051
       - CORE_PEER_LISTENADDRESS=0.0.0.0:7051
@@ -146,10 +146,8 @@ services:
       - CORE_PEER_LOCALMSPID=Org1MSP
       - CORE_PEER_MSPCONFIGPATH=/etc/hyperledger/fabric/msp
       - CORE_CHAINCODE_EXECUTETIMEOUT=300s
-      - CORE_CHAINCODE_NODE_RUNTIME=hyperledger/fabric-nodeenv:$IMAGE_TAG_CC_NODE_ENV
     volumes:
       - ../../config:/etc/hyperledger/peercfg
-      - /var/run/:/host/var/run/
       - ../organizations/peerOrganizations/org1.example.com/peers/peer0.org1.example.com/msp:/etc/hyperledger/fabric/msp
       - ../organizations/peerOrganizations/org1.example.com/peers/peer0.org1.example.com/tls:/etc/hyperledger/fabric/tls
       - /var/fabric-data/peer0.org1.example.com:/var/hyperledger/production
@@ -165,8 +163,6 @@ services:
     image: hyperledger/fabric-peer:$IMAGE_TAG_PEER
     environment:
       # Generic peer variables
-      - CORE_VM_ENDPOINT=unix:///host/var/run/docker.sock
-      - CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE=fabric-network
       - FABRIC_CFG_PATH=/etc/hyperledger/peercfg
       - FABRIC_LOGGING_SPEC=INFO
       #- FABRIC_LOGGING_SPEC=DEBUG
@@ -177,6 +173,8 @@ services:
       - CORE_PEER_TLS_ROOTCERT_FILE=/etc/hyperledger/fabric/tls/ca.crt
       # Peer specific variabes
       - CORE_PEER_ID=peer1.org1.example.com
+      # fills in {{.peername}} in the address of the chaincode package
+      - 'CHAINCODE_AS_A_SERVICE_BUILDER_CONFIG={"peername":"peer1"}'
       - CORE_LEDGER_STATE_STATEDATABASE=goleveldb
       - CORE_PEER_ADDRESS=peer1.org1.example.com:8051
       - CORE_PEER_LISTENADDRESS=0.0.0.0:8051
@@ -187,10 +185,8 @@ services:
       - CORE_PEER_LOCALMSPID=Org1MSP
       - CORE_PEER_MSPCONFIGPATH=/etc/hyperledger/fabric/msp
       - CORE_CHAINCODE_EXECUTETIMEOUT=300s
-      - CORE_CHAINCODE_NODE_RUNTIME=hyperledger/fabric-nodeenv:$IMAGE_TAG_CC_NODE_ENV
     volumes:
       - ../../config:/etc/hyperledger/peercfg
-      - /var/run/:/host/var/run/
       - ../organizations/peerOrganizations/org1.example.com/peers/peer1.org1.example.com/msp:/etc/hyperledger/fabric/msp
       - ../organizations/peerOrganizations/org1.example.com/peers/peer1.org1.example.com/tls:/etc/hyperledger/fabric/tls
       - /var/fabric-data/peer1.org1.example.com:/var/hyperledger/production

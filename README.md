@@ -44,10 +44,14 @@
 
    - Check out ./channel-artifacts dir containing channel block file.
 
-9. Run _./scripts/deploySmartContract.sh_ from project_home -> to package, install, approve, commit (New Lifecycle 4 step process) for chaincode
-    - Two chaincodes with the same functions are available, Node (default) and Go. To use the Go one, set _CHAINCODE_LANGUAGE=go_ in 'Fabric_NetworkApp/.env' (a value exported in your shell overrides it) and _CHAINCODE_NAME=smartcontract-go_ in the app's '.env'. Packaging it needs Go 1.21 or newer on your machine.
-    - Check out ./smartcontract-node.tar.gz or ./smartcontract-go.tar.gz (packaged chaincode file)
-    - Also check out new dev-peer docker containers up and running to handle chaincode invocation request
+9. Run _./scripts/deploySmartContract.sh_ from project_home -> to build the chaincode image, then package, install, approve, commit (New Lifecycle 4 step process) for chaincode
+    - The chaincode runs as a service: we start its containers ourselves, one for each peer, and the peers connect to them over the docker network.
+    - Two chaincodes with the same functions are available, Node (default) and Go. To use the Go one, set _CHAINCODE_LANGUAGE=go_ in 'Fabric_NetworkApp/.env' (a value exported in your shell overrides it) and _CHAINCODE_NAME=smartcontract-go_ in the app's '.env'. **The Go one cannot be deployed at the moment, as it does not run as a service yet.**
+    - Check out ./smartcontract-node.tar.gz or ./smartcontract-go.tar.gz (packaged chaincode file). It only holds the address of the chaincode containers and the CouchDB indexes, not the code.
+    - Also check out new smartcontract-node-v1.peer0 and smartcontract-node-v1.peer1 docker containers up and running to handle chaincode invocation request
+    - To upgrade after a code change, run it again with the channel name and the next version, for example _./scripts/deploySmartContract.sh mychannel 2_. The old containers keep serving and are removed after the new version is committed.
+    - If a deploy fails, fix the problem and run it again with the same version.
+    - _start_network.sh_, _stop_network.sh_, _restart_network.sh_ and _remove_network.sh_ handle the chaincode containers also.
     - **Make sure none of the container goes in 'exit' state so wait for approx ~1min and then check containers.**
 
 10. (For Testing Chaincode invocation) Run _./scripts/invokeContract.sh_ from project_home -> to check if chaincode is working via 'peer chaincode invoke' command.

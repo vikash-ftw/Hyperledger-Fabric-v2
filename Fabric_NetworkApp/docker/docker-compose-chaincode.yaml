@@ -1,0 +1,32 @@
+# Started by scripts/chaincode_env.sh, one project per version, so that the old one serves until the new one is committed
+
+networks:
+  fabric-network:
+    name: fabric-network
+    external: true
+
+x-chaincode: &chaincode
+  image: ${CHAINCODE_NAME}:${CC_VERSION}
+  build: ../${CC_SRC_PATH}
+  init: true
+  environment:
+    - CORE_CHAINCODE_ID=${CC_PACKAGE_ID}
+    - CORE_CHAINCODE_ADDRESS=0.0.0.0:${CC_SERVER_PORT}
+  labels:
+    - fabric-compose.chaincode=${CHAINCODE_NAME}
+  healthcheck:
+    test: ["CMD", "nc", "-z", "127.0.0.1", "${CC_SERVER_PORT}"]
+    interval: 3s
+    timeout: 3s
+    retries: 10
+  networks:
+    - fabric-network
+
+services:
+  peer0:
+    <<: *chaincode
+    container_name: ${CHAINCODE_NAME}-v${CC_VERSION}.peer0
+
+  peer1:
+    <<: *chaincode
+    container_name: ${CHAINCODE_NAME}-v${CC_VERSION}.peer1

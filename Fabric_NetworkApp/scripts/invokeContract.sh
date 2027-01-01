@@ -7,6 +7,7 @@ DELAY=3
 MAX_RETRY=5
 VERBOSE=true
 source "${PWD}/scripts/chaincode_env.sh"
+selectChaincode "$(configuredLanguage)"
 
 # Adding fabric bin to path
 export PATH=${PWD}/../bin:$PATH

@@ -4,17 +4,17 @@
   "description": "Fabric Smartcontract developed in JavaScript",
   "main": "index.js",
   "engines": {
-    "node": ">=12",
+    "node": ">=18",
     "npm": ">=5"
   },
   "scripts": {
-    "start": "fabric-chaincode-node start"
+    "start": "fabric-chaincode-node server"
   },
   "engineStrict": true,
   "author": "Vikash Batham",
   "license": "Apache-2.0",
   "dependencies": {
-    "fabric-contract-api": "2.5.4",
-    "fabric-shim": "2.5.4"
+    "fabric-contract-api": "2.5.8",
+    "fabric-shim": "2.5.8"
   }
 }

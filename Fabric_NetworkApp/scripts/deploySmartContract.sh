@@ -18,6 +18,7 @@ MAX_RETRY="3"
 VERBOSE="false"
 
 source "${PWD}/scripts/chaincode_env.sh"
+selectChaincode "$(configuredLanguage)"
 
 echo
 echo " ____    _____      _      ____    _____ "
@@ -78,21 +79,61 @@ setGlobalVarsForOrg1() {
   export CORE_PEER_ADDRESS=localhost:${ORG1_PEERS_PORTS[0]}
 }
 
+# The package only holds the address of the chaincode service and the CouchDB indexes, not the code
 packageChaincode() {
   displayMsg "--- Packaging Chaincode with name ${CHAINCODE_NAME} v${VERSION} ---"
-  # to package chaincode use Any one adminstrative Org
-  # using Org1 configs
-  local ORG=""
-  ORG=${ORG_NAMES[0]} # usign Org1 from Org array
-  setGlobalVarsForOrg1
+  local PKG_DIR=$(mktemp -d)
+  # fixed order, owner and time, so that the same version always gets the same package ID
+  local TAR="tar --sort=name --owner=0 --group=0 --numeric-owner --mode=a+rX,u+w,go-w --mtime=@0"
+
+  mkdir ${PKG_DIR}/src ${PKG_DIR}/pkg
+  cp -r ${CC_SRC_PATH}/META-INF ${PKG_DIR}/src/
+  cat > ${PKG_DIR}/src/connection.json <<EOF
+{ "address": "${CHAINCODE_NAME}-v${VERSION}.{{.peername}}:${CC_SERVER_PORT}", "dial_timeout": "3s", "tls_required": false }
+EOF
+  cat > ${PKG_DIR}/pkg/metadata.json <<EOF
+{ "type": "ccaas", "label": "${CHAINCODE_NAME}_v${VERSION}" }
+EOF
+
   set -x
-  peer lifecycle chaincode package ${CHAINCODE_NAME}.tar.gz --path ${CC_SRC_PATH} --lang ${CC_RUNTIME_LANGUAGE} --label ${CHAINCODE_NAME}_v${VERSION} >&./logs/pkg_chaincode_log.txt
+  $TAR -C ${PKG_DIR}/src -c META-INF connection.json | gzip -n > ${PKG_DIR}/pkg/code.tar.gz &&
+    $TAR -C ${PKG_DIR}/pkg -c metadata.json code.tar.gz | gzip -n > ${CHAINCODE_NAME}.tar.gz
   res=$?
   set +x
-  cat ./logs/pkg_chaincode_log.txt
-  verifyResult $res "Chaincode is Packaged for ${ORG}" "Failed to package chaincode for ${ORG}!"
+  rm -rf ${PKG_DIR}
+  verifyResult $res "Chaincode is Packaged" "Failed to package chaincode!"
 }
 
+# The package ID does not depend on the code, so the image is built on every deploy
+buildChaincodeImage() {
+  displayMsg "--- Building the image ${CHAINCODE_NAME}:${VERSION} ---"
+  set -x
+  docker build -t ${CHAINCODE_NAME}:${VERSION} ${CC_SRC_PATH} >&./logs/build_chaincode_log.txt
+  res=$?
+  set +x
+  cat ./logs/build_chaincode_log.txt
+  verifyResult $res "Chaincode image is built" "Failed to build the chaincode image!"
+}
+
+getPackageId() {
+  PACKAGE_ID=$(peer lifecycle chaincode calculatepackageid ${CHAINCODE_NAME}.tar.gz)
+  verifyResult $? "Package ID is ${PACKAGE_ID}" "Failed to get the package ID, is ${CHAINCODE_NAME}.tar.gz present?"
+  [[ "${PACKAGE_ID}" == "${CHAINCODE_NAME}_v${VERSION}:"* ]]
+  verifyResult $? "Package is for version ${VERSION}" "${CHAINCODE_NAME}.tar.gz is not for version ${VERSION}, run without the skip argument!"
+}
+
+startChaincode() {
+  displayMsg "--- Starting the Chaincode containers ---"
+  chaincodeCompose ${VERSION} ${PACKAGE_ID} up -d --wait
+  verifyResult $? "Chaincode containers are started" "The chaincode containers did not start, check their logs with 'docker logs'!"
+}
+
+# Only after the commit, so that a failed deploy leaves the old version running
+switchChaincode() {
+  displayMsg "--- Removing the containers of older versions ---"
+  echo "${VERSION} ${PACKAGE_ID}" > ${CC_STATE_FILE}
+  docker ps -a --filter "label=${CC_LABEL}=${CHAINCODE_NAME}" --format '{{.Names}}' | grep -v "^${CHAINCODE_NAME}-v${VERSION}\." | xargs -r docker rm -f
+}
 
 # installChaincode PEER ORG
 installChaincode() {
@@ -129,6 +170,8 @@ installChaincode() {
           peer lifecycle chaincode install ${CHAINCODE_NAME}.tar.gz >&./logs/install_chaincode_log.txt
           res=$?
           set +x
+          # the package ID stays the same when a failed deploy is repeated with fixed code
+          grep -qF "already successfully installed (package ID '${PACKAGE_ID}')" ./logs/install_chaincode_log.txt && res=0
           rc=$res 	
 		      COUNTER=$((COUNTER + 1))
           cat ./logs/install_chaincode_log.txt
@@ -154,7 +197,6 @@ queryInstalled() {
   res=$?
   set +x
   cat ./logs/query_install_chaincode_log.txt
-	PACKAGE_ID=$(sed -n "/${CHAINCODE_NAME}_v${VERSION}/{s/^Package ID: //; s/, Label:.*$//; p;}" ./logs/query_install_chaincode_log.txt)
   verifyResult $res "Chaincode Query executed successfully for peer of ${ORG}" "Chaincode Query Failed for peer of ${ORG}!"
 }
 
@@ -246,8 +288,10 @@ if [[ "$SKIP_PKG_INSTALL" -eq 1 ]]; then
   echo " -> Package Chaincode is skipped <-"
   echo "----------****----------"
 else
+  buildChaincodeImage
   packageChaincode
 fi
+getPackageId
 
 ## Install chaincode on all org peers
 # Now use SKIP_PKG_INSTALL as a boolean flag
@@ -262,6 +306,8 @@ fi
 ## query whether the chaincode is installed
 queryInstalled
 
+startChaincode
+
 ## approve Org1
 approveForMyOrg 
 ## check whether the chaincode definition is ready to be committed, orgs one should be approved
@@ -274,6 +320,8 @@ commitChaincodeDefinition
 
 ## query on all orgs to see that the definition committed successfully
 queryCommitted
+
+switchChaincode
 
 echo
 echo "========= Fabric SmartContract successfully deployed on channel $CHANNEL_NAME  =========== "
